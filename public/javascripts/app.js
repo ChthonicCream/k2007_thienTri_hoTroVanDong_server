@@ -7,6 +7,7 @@ const views = {
   raw: { title: 'Raw Data', view: RawDataView },
   sessions: { title: 'Session History', view: SessionsView },
   'session-detail': { title: 'Session Detail', view: SessionDetailView, hasId: true },
+  firmware: { title: 'Firmware', view: FirmwareView },
   progress: { title: 'Progress', view: ProgressView }
 };
 

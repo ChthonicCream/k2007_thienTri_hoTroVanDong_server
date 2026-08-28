@@ -94,12 +94,16 @@ const ManualView = (() => {
     dev.textContent = d.name + ' (' + d.id + ')';
     badge.textContent = d.online ? 'ONLINE' : 'OFFLINE';
     badge.className = 'badge ' + (d.online ? 'badge-on' : 'badge-off');
-    qsa('.motor-panel .btn').forEach((b) => { b.disabled = !d.online; });
+    qsa('.motor-panel .btn').forEach((b) => { b.disabled = !d.online || !!Store.otaActive; });
   }
 
   function requireOnline() {
     const d = device();
     if (!d) return toast('No device', 'error');
+    if (Store.otaActive) {
+      toast('OTA in progress — manual control disabled', 'error');
+      return null;
+    }
     if (!d.online) {
       toast('Device offline - command not sent', 'error');
       return null;

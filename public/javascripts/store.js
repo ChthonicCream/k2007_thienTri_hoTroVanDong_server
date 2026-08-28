@@ -39,7 +39,9 @@ const Store = {
   },
   session: null,
   series: { labels: [], motor1: [], motor2: [] },
-  ackStatus: {}
+  ackStatus: {},
+  ota: null,
+  otaActive: false
 };
 
 function getSelectedDevice() {

@@ -21,13 +21,16 @@ module.exports = function attachDeviceSocket(deviceNs, ctx) {
         id: deviceId,
         name: info.name,
         firmwareVersion: info.firmwareVersion,
+        hardwareModel: info.hardwareModel || info.hardware_model,
+        protocolVersion: info.protocolVersion || info.protocol_version,
         capabilities: info.capabilities,
         rssi: info.rssi
       });
       if (device) {
         socket.join(`device:${deviceId}`);
         socket.data.deviceId = deviceId;
-        ctx.eventService.record(deviceId, { type: 'DEVICE_CONNECTED', data: { rssi: info.rssi ?? null } }, { route: true });
+        ctx.eventService.record(deviceId, { type: 'DEVICE_CONNECTED', data: { rssi: info.rssi ?? null, firmwareVersion: info.firmwareVersion ?? null } }, { route: true });
+        ctx.otaService.onDeviceReconnect(deviceId, info.firmwareVersion);
       }
     });
 
@@ -38,6 +41,7 @@ module.exports = function attachDeviceSocket(deviceNs, ctx) {
         socket.join(`device:${handshakeDeviceId}`);
         socket.data.deviceId = handshakeDeviceId;
         ctx.eventService.record(handshakeDeviceId, { type: 'DEVICE_CONNECTED', data: {} }, { route: true });
+        ctx.otaService.onDeviceReconnect(handshakeDeviceId, null);
       }
     }
 
@@ -70,12 +74,36 @@ module.exports = function attachDeviceSocket(deviceNs, ctx) {
       });
     });
 
-    socket.on(E.DEVICE_ACK, (payload) => {
+    function ackHandler(payload) {
       const deviceId = socket.data.deviceId || (payload && payload.deviceId);
       const ack = payload || {};
       if (!deviceId || !ack.commandId) return;
       ctx.commandService.handleAck(deviceId, ack);
-    });
+      ctx.otaService.onCommandAck(deviceId, ack);
+    }
+
+    socket.on(E.DEVICE_ACK, ackHandler);
+    socket.on(E.COMMAND_ACK, ackHandler);
+
+    function otaEventHandler(type) {
+      return (payload) => {
+        const deviceId = socket.data.deviceId || (payload && payload.deviceId);
+        if (!deviceId) return;
+        try {
+          ctx.otaService.onEspEvent(deviceId, { type, data: payload || {} });
+        } catch (err) {
+          logger.error(`[device] ota handler error device=${deviceId} type=${type}:`, err);
+        }
+      };
+    }
+
+    socket.on(E.OTA_STARTED, otaEventHandler(E.OTA_STARTED));
+    socket.on(E.OTA_PROGRESS, otaEventHandler(E.OTA_PROGRESS));
+    socket.on(E.OTA_VERIFYING, otaEventHandler(E.OTA_VERIFYING));
+    socket.on(E.OTA_INSTALLING, otaEventHandler(E.OTA_INSTALLING));
+    socket.on(E.OTA_REBOOTING, otaEventHandler(E.OTA_REBOOTING));
+    socket.on(E.OTA_COMPLETED, otaEventHandler(E.OTA_COMPLETED));
+    socket.on(E.OTA_FAILED, otaEventHandler(E.OTA_FAILED));
 
     socket.on(E.DEVICE_ERROR, (payload) => {
       const deviceId = socket.data.deviceId || (payload && payload.deviceId);

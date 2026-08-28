@@ -38,7 +38,7 @@ const ExercisesView = (() => {
     const el = qs('#ex-list');
     if (!el) return;
     const d = getSelectedDevice();
-    const online = !!(d && d.online);
+    const online = !!(d && d.online && !Store.otaActive);
     el.innerHTML = list.map((ex) => `
       <div class="card ex-card" data-eid="${esc(ex.id)}">
         <div class="ex-card-head">
@@ -99,7 +99,7 @@ const ExercisesView = (() => {
       }
     }
     const d = getSelectedDevice();
-    const online = !!(d && d.online);
+    const online = !!(d && d.online && !Store.otaActive);
     const host = qs('#ex-editor-host');
     host.innerHTML = `
       <div class="overlay"></div>
@@ -179,7 +179,7 @@ const ExercisesView = (() => {
     }
 
     const d = getSelectedDevice();
-    const online = !!(d && d.online);
+    const online = !!(d && d.online && !Store.otaActive);
     const host = qs('#ex-editor-host');
     host.innerHTML = `
       <div class="overlay"></div>
@@ -309,6 +309,7 @@ const ExercisesView = (() => {
   async function startExercise(ex) {
     const d = getSelectedDevice();
     if (!d) return toast('No device', 'error');
+    if (Store.otaActive) return toast('OTA in progress — exercise disabled', 'error');
     if (!d.online) return toast('Device is offline. Cannot start exercise.', 'error');
     try {
       const res = await Socket.sendCommand('exercise:start', { deviceId: d.id, exerciseId: ex.id });

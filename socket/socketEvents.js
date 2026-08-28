@@ -12,6 +12,7 @@ module.exports = {
   DEVICE_TELEMETRY: 'device_telemetry',
   DEVICE_EVENT: 'device_event',
   DEVICE_ACK: 'device_ack',
+  COMMAND_ACK: 'command_ack', // alias used for OTA flow
   DEVICE_ERROR: 'device_error',
 
   // Backend -> ESP32 (namespace /device)
@@ -23,6 +24,16 @@ module.exports = {
   ESP_MOTOR_CONTROL: 'motor:control',
   ESP_MOTOR_STOP: 'motor:stop',
   ESP_EMERGENCY_STOP: 'emergency:stop',
+  OTA_START: 'ota:start',
+
+  // ESP32 -> Backend (OTA flow, namespace /device)
+  OTA_STARTED: 'ota:started',
+  OTA_PROGRESS: 'ota:progress',
+  OTA_VERIFYING: 'ota:verifying',
+  OTA_INSTALLING: 'ota:installing',
+  OTA_REBOOTING: 'ota:rebooting',
+  OTA_COMPLETED: 'ota:completed',
+  OTA_FAILED: 'ota:failed',
 
   // Frontend -> Backend (namespace /)
   WEB_MANUAL_CONTROL: 'command:manual',
@@ -47,6 +58,9 @@ module.exports = {
   WEB_EMERGENCY_STOPPED: 'emergency:stopped',
   WEB_SESSION_CREATED: 'session:created',
   WEB_SESSION_UPDATED: 'session:updated',
+  WEB_OTA_STATUS: 'ota:status',
+  WEB_OTA_SUCCESS: 'ota:success',
+  WEB_OTA_FAILED: 'ota:failed',
 
   // Legacy compatibility (namespace /)
   LEGACY_MESSAGE: 'message',

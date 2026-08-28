@@ -112,6 +112,53 @@ CREATE TABLE IF NOT EXISTS commands (
 );
 CREATE INDEX IF NOT EXISTS idx_commands_device ON commands(device_id);
 CREATE INDEX IF NOT EXISTS idx_commands_status ON commands(status);
+
+CREATE TABLE IF NOT EXISTS firmware (
+  id               TEXT PRIMARY KEY,
+  version          TEXT NOT NULL UNIQUE,
+  filename         TEXT NOT NULL,
+  size             INTEGER NOT NULL,
+  sha256           TEXT NOT NULL,
+  release_notes    TEXT NOT NULL DEFAULT '',
+  hardware_model   TEXT NOT NULL DEFAULT '',
+  protocol_version TEXT NOT NULL DEFAULT '',
+  status           TEXT NOT NULL DEFAULT 'ACTIVE',
+  created_at       TEXT NOT NULL,
+  updated_at       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_firmware_version ON firmware(version);
+
+CREATE TABLE IF NOT EXISTS ota_updates (
+  id                       TEXT PRIMARY KEY,
+  command_id               TEXT,
+  device_id                TEXT NOT NULL,
+  firmware_id              TEXT NOT NULL,
+  from_version             TEXT,
+  to_version               TEXT NOT NULL,
+  status                   TEXT NOT NULL DEFAULT 'PENDING',
+  progress                 INTEGER NOT NULL DEFAULT 0,
+  error_code               TEXT,
+  error_message            TEXT,
+  started_at               TEXT,
+  completed_at             TEXT,
+  created_at               TEXT NOT NULL,
+  confirmed_firmware_version TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_ota_device ON ota_updates(device_id);
+CREATE INDEX IF NOT EXISTS idx_ota_status ON ota_updates(status);
+CREATE INDEX IF NOT EXISTS idx_ota_created ON ota_updates(created_at);
 `);
+
+// lightweight migrations for columns added after the initial schema
+(function migrate() {
+  function ensureColumn(table, column, ddl) {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all();
+    if (!cols.some((c) => c.name === column)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${ddl}`);
+    }
+  }
+  ensureColumn('devices', 'hardware_model', "TEXT NOT NULL DEFAULT ''");
+  ensureColumn('devices', 'protocol_version', "TEXT NOT NULL DEFAULT ''");
+})();
 
 module.exports = db;

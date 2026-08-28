@@ -7,12 +7,24 @@ Two namespaces: `/device` (ESP32) and `/` (browser frontend).
 ### ESP32 → Backend
 | Event | Payload |
 |---|---|
-| `device_connected` | `{ id, name?, firmwareVersion?, capabilities? }` — registers/updates device, marks ONLINE, emits `device:status` to web |
+| `device_connected` | `{ id, name?, firmwareVersion?, hardwareModel?, protocolVersion?, capabilities? }` — registers/updates device, marks ONLINE, emits `device:status` to web. **After an OTA**, the reported `firmwareVersion` is used to confirm the update |
 | `device_heartbeat` | `{ id }` or `{}` (uses socket auth) — refreshes `last_seen` |
 | `device_telemetry` | `{ deviceId?, sessionId?, state, motor1Speed, motor1Direction, motor1Running, motor2Speed, motor2Direction, motor2Running, exerciseId?, cycle?, totalCycles?, step?, phase?, rssi? }` — persisted + forwarded to web |
 | `device_event` | `{ sessionId?, type, data? }` where `type ∈ { EXERCISE_STARTED, EXERCISE_PAUSED, EXERCISE_RESUMED, EXERCISE_STOPPED, EXERCISE_COMPLETED, EMERGENCY_STOP, ERROR, ... }` |
 | `device_ack` | `{ commandId, status: "ack" }` — confirms a backend command was executed |
+| `command_ack` | alias of `device_ack` (OTA flow uses this name; both are handled) |
 | `device_error` | `{ commandId?, code?, message? }` — recorded as command/event failure |
+
+### ESP32 → Backend (OTA flow)
+| Event | Payload |
+|---|---|
+| `ota:started` | `{}` — device began the update |
+| `ota:progress` | `{ progress: 0-100 }` or `{ downloadedBytes, totalBytes }` |
+| `ota:verifying` | `{}` — checking SHA-256 |
+| `ota:installing` | `{}` — writing flash |
+| `ota:rebooting` | `{}` — about to reboot |
+| `ota:completed` | `{}` — flashed OK (final confirm still requires reconnect) |
+| `ota:failed` | `{ errorCode, errorMessage? }` — e.g. `OTA_HASH_MISMATCH`, `OTA_NETWORK_ERROR`, `OTA_FLASH_ERROR` |
 
 ### Backend → ESP32
 | Event | Payload |
@@ -24,6 +36,7 @@ Two namespaces: `/device` (ESP32) and `/` (browser frontend).
 | `motor:control` | `{ commandId, motor, direction, speed }` |
 | `motor:stop` | `{ commandId, motor? }` |
 | `emergency:stop` | `{ commandId, reason }` |
+| `ota:start` | `{ commandId, type: "ota:start", version, url, sha256, size, hardwareModel?, protocolVersion? }` — device downloads `url` over HTTP, verifies `sha256`, flashes, reboots |
 
 **Auth:** ESP32 may pass `auth: { deviceId }` at connection for server-side identification.
 Every delivered command waits for `device_ack`; on timeout (default `COMMAND_TIMEOUT_MS`=5000ms) it is
@@ -58,6 +71,9 @@ without a heartbeat/telemetry.
 | `emergency:stopped` | `{ deviceId, sessionId?, reason }` |
 | `session:created` | full session row (status RUNNING) |
 | `session:updated` | full session row |
+| `ota:status` | `{ ota }` — OTA state/progress changes (`PENDING→SENT→ACCEPTED→DOWNLOADING→VERIFYING→INSTALLING→REBOOTING→SUCCESS`) |
+| `ota:success` | `{ ota, deviceId, confirmedFirmwareVersion }` — confirmed after reconnect with the new firmware |
+| `ota:failed` | `{ ota, deviceId }` — `ota.error_code` / `ota.error_message` |
 
 ## Legacy compatibility (namespace `/`)
 Existing pages still using old protocol keep working:

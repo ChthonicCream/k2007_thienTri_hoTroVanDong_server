@@ -19,6 +19,7 @@ replaces `views/index.html` and is served at `/` (Express `GET /` → `views/ind
 | Raw Data | telemetry table with device filter, pagination, CSV export |
 | Sessions | filtered session history |
 | Session Detail | session + analytics + events + latest telemetry |
+| Firmware | upload form (.bin + semver + notes + hw/proto), version table (sha256/size), per-version OTA + Delete, device update-available card, OTA history |
 | Progress | stat cards + completion bar chart + per-session detail table |
 
 Global: EMERGENCY STOP button in the top bar (confirm + always available), device online badge
@@ -30,6 +31,10 @@ updated from `device:status`.
   into `Store` updates and `bus` events; `Socket.sendCommand(event, payload)` adds `commandId`,
   waits for server ack, rejects on reject/timeout.
 - `views/dashboard.js`: ring-buffer series (capped 240 pts), Chart.js line for Motor1/2, throttled draw.
+- `views/firmware.js`: Firmware page + global `OtaUi` (confirm modal → progress overlay driven by
+  `ota:status` / `ota:success` / `ota:failed`; window global so Dashboard update buttons reuse it).
+- OTA safety: `Store.otaActive` (true until the update is confirmed after reconnect) disables
+  exercise Start/Pause/Resume and Manual control buttons; the backend enforces the same rules.
 
 ## Commands & scripts
 - `npm start` / `node bin/www` — production server (default port 3000, `PORT` env).

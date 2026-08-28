@@ -98,6 +98,27 @@ const Socket = (() => {
     bus.emit('session:updated', s);
   });
 
+  const OTA_ACTIVE = ['PENDING', 'SENT', 'ACCEPTED', 'DOWNLOADING', 'VERIFYING', 'INSTALLING', 'REBOOTING', 'SUCCESS'];
+  function setOta(p) {
+    const ota = p && p.ota;
+    if (ota) Store.ota = ota;
+    // SUCCESS is only still "active" until the device reconnects with the new firmware (confirmed).
+    const confirmed = !!(ota && ota.status === 'SUCCESS' && ota.confirmed_firmware_version);
+    Store.otaActive = !!(ota && !confirmed && OTA_ACTIVE.indexOf(ota.status) >= 0);
+  }
+  socket.on('ota:status', (p) => {
+    setOta(p);
+    bus.emit('ota:status', p);
+  });
+  socket.on('ota:success', (p) => {
+    setOta(p);
+    bus.emit('ota:success', p);
+  });
+  socket.on('ota:failed', (p) => {
+    setOta(p);
+    bus.emit('ota:failed', p);
+  });
+
   function emit(event, payload, ack) {
     socket.emit(event, payload || {}, ack || function () {});
   }

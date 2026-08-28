@@ -28,6 +28,15 @@ Convention: success → `{ ok: true, ...data }`, error → `{ ok: false, error: 
 | GET  | `/api/sessions/:id/analytics` | Computed session analytics |
 | GET  | `/api/telemetry` | Global raw telemetry (`limit`, `offset`, `deviceId`) |
 | GET  | `/api/progress` | Progress stats + recent sessions chart data (`limit`) |
+| POST | `/api/firmware` | Upload firmware (multipart: `firmware` file + `version`, `releaseNotes`, `hardwareModel`, `protocolVersion`) |
+| GET  | `/api/firmware` | List firmware versions |
+| GET  | `/api/firmware/:id` | Firmware detail (sha256, size, notes) |
+| DELETE | `/api/firmware/:id` | Delete firmware (409 if an OTA is active) |
+| GET  | `/firmware/:id/firmware.bin` | Download binary (header `X-Checksum-Sha256`) |
+| POST | `/api/devices/:id/ota` | Start OTA, body `{ firmwareId }` → 202 (guards: offline/busy/incompatible/concurrent) |
+| GET  | `/api/devices/:id/ota` | OTA history for device |
+| GET  | `/api/ota` | All OTA history |
+| GET  | `/api/ota/:id` | Single OTA record |
 
 ## Request bodies
 
@@ -83,3 +92,18 @@ Convention: success → `{ ok: true, ...data }`, error → `{ ok: false, error: 
 - `speed`: integer 0..255
 - UPDATE: `exerciseService` merges existing fields, then re-validates the full object;
   when `steps` omitted, existing steps are preserved.
+
+## OTA (Firmware Management)
+
+Full protocol, state machine and error codes: see `docs/OTA.md`.
+
+- Upload is multipart (`firmware` file field). Backend computes SHA-256, validates `.bin`,
+  size > 0 and ≤ `FIRMWARE_MAX_SIZE` (default 8 MB, else `413 FILE_TOO_LARGE`).
+- `version` must be semver `major.minor.patch`; numeric compare (`1.10.0 > 1.9.0`).
+  Duplicate version → `409 DUPLICATE_VERSION`; firmware records are immutable.
+- `POST /api/devices/:id/ota` server-side guards → error codes:
+  `DEVICE_NOT_FOUND` (404), `DEVICE_OFFLINE` (409), `FIRMWARE_NOT_FOUND` (404/400),
+  `FIRMWARE_INCOMPATIBLE` (409), `DEVICE_BUSY` (409, exercise/manual/motors active),
+  `OTA_IN_PROGRESS` (409). Success → `202 { ok, ota, commandId }`.
+- OTA only counts as SUCCESS after the device reboots, reconnects and reports the new
+  `firmware_version` (`confirmed_firmware_version` on the ota record). A mismatch → `OTA_REVERTED`.

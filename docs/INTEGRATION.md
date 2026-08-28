@@ -18,6 +18,15 @@
    `EXERCISE_STARTED`, `EXERCISE_START_FAILED`, `EXERCISE_PAUSED`, `EXERCISE_RESUMED`,
    `EXERCISE_STOPPED`, `EXERCISE_COMPLETED` (`{ sessionId, type, data: { cycles } }`), `EMERGENCY_STOP`, `ERROR`.
 6. On motor over-current / failure send `device_error` `{ commandId?, code?, message? }`.
+7. **OTA support** (optional but recommended; full spec in `docs/OTA.md`):
+   - handle `ota:start` `{ commandId, version, url, sha256, size }` → reply `command_ack`
+     (`ack` or `rejected`), emit `ota:started`, download `url` via HTTP emitting `ota:progress`,
+     verify SHA-256 (`ota:failed { errorCode: "OTA_HASH_MISMATCH" }` on mismatch, do NOT flash),
+     then `ota:verifying` → `ota:installing` → `ota:rebooting` → reboot.
+   - after reboot reconnect and report the NEW `firmwareVersion` in `device_connected` —
+     the server only marks the OTA SUCCESS after this confirmation.
+   - report `hardwareModel` / `protocolVersion` in `device_connected` so the server can block
+     incompatible firmware.
 
 ## Data flow
 

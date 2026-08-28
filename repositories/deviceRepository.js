@@ -24,10 +24,12 @@ function registerIfMissing(id, meta) {
   const existing = db.prepare('SELECT * FROM devices WHERE id = ?').get(id);
   if (existing) {
     db.prepare(
-      'UPDATE devices SET name = COALESCE(?, name), firmware_version = COALESCE(?, firmware_version), capabilities = ?, status = ?, current_state = ?, last_seen = ?, disconnected_at = NULL WHERE id = ?'
+      'UPDATE devices SET name = COALESCE(?, name), firmware_version = COALESCE(?, firmware_version), hardware_model = COALESCE(?, hardware_model), protocol_version = COALESCE(?, protocol_version), capabilities = ?, status = ?, current_state = ?, last_seen = ?, disconnected_at = NULL WHERE id = ?'
     ).run(
       meta.name || null,
       meta.firmwareVersion || null,
+      meta.hardwareModel || null,
+      meta.protocolVersion || null,
       JSON.stringify(meta.capabilities || existing.capabilitiesParsed || {}),
       C.DEVICE_STATUS.ONLINE,
       JSON.stringify(meta.currentState || existing.currentStateParsed || {}),
@@ -36,11 +38,13 @@ function registerIfMissing(id, meta) {
     );
   } else {
     db.prepare(
-      'INSERT INTO devices (id, name, firmware_version, status, capabilities, current_state, connected_at, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+      'INSERT INTO devices (id, name, firmware_version, hardware_model, protocol_version, status, capabilities, current_state, connected_at, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     ).run(
       id,
       meta.name || id,
       meta.firmwareVersion || '',
+      meta.hardwareModel || '',
+      meta.protocolVersion || '',
       C.DEVICE_STATUS.ONLINE,
       JSON.stringify(meta.capabilities || {}),
       JSON.stringify(meta.currentState || {}),

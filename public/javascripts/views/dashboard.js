@@ -29,7 +29,10 @@ const DashboardView = (() => {
             <div><span>Mode</span><b id="dash-mode">-</b></div>
             <div><span>RSSI</span><b id="dash-rssi">-</b></div>
             <div><span>Last seen</span><b id="dash-lastseen">-</b></div>
+            <div><span>Firmware</span><b id="dash-firmware">-</b></div>
+            <div><span>Update</span><b id="dash-update">-</b></div>
           </div>
+          <div class="btn-row" id="dash-ota-row"></div>
         </div>
         <div class="card">
           <div class="card-title">Motor 1</div>
@@ -73,6 +76,9 @@ const DashboardView = (() => {
       bus.on('device:telemetry', () => updateAll()),
       bus.on('exercise:updated', () => updateExercise()),
       bus.on('session:updated', () => loadSession()),
+      bus.on('ota:status', () => updateAll()),
+      bus.on('ota:success', () => updateAll()),
+      bus.on('ota:failed', () => updateAll()),
       bus.on('device:selected', () => {
         updateDeviceSelect();
         refreshDevices();
@@ -108,6 +114,9 @@ const DashboardView = (() => {
     setText('#dash-mode', live.state.mode || live.state.state || '-');
     setText('#dash-rssi', live.state.rssi != null ? live.state.rssi + ' dBm' : '-');
     setText('#dash-lastseen', d.last_seen ? fmtClock(d.last_seen) : '-');
+    setText('#dash-firmware', d.firmware_version || '-');
+
+    updateOtaRow(d);
 
     updateMotor('#dash-m1-', live.motor1);
     updateMotor('#dash-m2-', live.motor2);
@@ -124,6 +133,54 @@ const DashboardView = (() => {
       b.textContent = m.running ? 'ON' : 'OFF';
       b.className = 'badge ' + (m.running ? 'badge-on' : 'badge-off');
     }
+  }
+
+  function updateOtaRow(d) {
+    const row = qs('#dash-ota-row');
+    const up = qs('#dash-update');
+    if (!row) return;
+    if (Store.otaActive) {
+      if (up) up.textContent = '…';
+      row.innerHTML = '<span class="badge badge-warn">OTA in progress</span>';
+      return;
+    }
+    if (!d.online) {
+      if (up) up.textContent = '-';
+      row.innerHTML = '';
+      return;
+    }
+    if (!window.FirmwareList) window.FirmwareList = [];
+    API.get('/api/firmware').then((res) => {
+      window.FirmwareList = res.firmware || [];
+      const cur = d.firmware_version || '';
+      const avails = window.FirmwareList
+        .filter((f) => f.hardware_model ? (!d.hardware_model || f.hardware_model === d.hardware_model) : true)
+        .filter((f) => f.protocol_version ? (!d.protocol_version || f.protocol_version === d.protocol_version) : true)
+        .filter((f) => cmpDashVers(f.version, cur) > 0)
+        .sort((a, b) => cmpDashVers(b.version, a.version));
+      if (!avails.length) {
+        if (up) up.textContent = 'Up to date';
+        row.innerHTML = '';
+        return;
+      }
+      if (up) up.textContent = avails[0].version + ' available';
+      row.innerHTML = avails.map((f) => `
+        <button class="btn btn-sm btn-primary" data-dash-update="${esc(f.id)}">Update to ${esc(f.version)}</button>
+      `).join('');
+      qsa('[data-dash-update]', row).forEach((btn) => {
+        btn.addEventListener('click', () => OtaUi.prompt(avails.find((f) => f.id === btn.dataset.dash_update)));
+      });
+    }).catch(() => {});
+  }
+
+  function cmpDashVers(a, b) {
+    const parse = (v) => String(v || '').split('.').map((n) => parseInt(n, 10) || 0);
+    const pa = parse(a);
+    const pb = parse(b);
+    for (let i = 0; i < 3; i++) {
+      if (pa[i] !== pb[i]) return pa[i] > pb[i] ? 1 : -1;
+    }
+    return 0;
   }
 
   function setText(sel, v) {
@@ -172,6 +229,7 @@ const DashboardView = (() => {
   function onAction(act) {
     const d = getSelectedDevice();
     if (!d) return;
+    if (Store.otaActive) return toast('OTA in progress — exercise control disabled', 'error');
     let p;
     switch (act) {
       case 'pause': p = Socket.sendCommand('exercise:pause', { deviceId: d.id }); break;

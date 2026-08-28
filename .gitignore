@@ -62,5 +62,8 @@ rehab.db
 rehab.db-shm
 rehab.db-wal
 
+# Uploaded firmware binaries
+uploads/
+
 # next.js build output
 .next

@@ -32,6 +32,8 @@ module.exports = function createContext(overrides = {}) {
   ctx.telemetryRepository = overrides.telemetryRepository || require('./repositories/telemetryRepository');
   ctx.eventRepository = overrides.eventRepository || require('./repositories/eventRepository');
   ctx.commandRepository = overrides.commandRepository || require('./repositories/commandRepository');
+  ctx.firmwareRepository = overrides.firmwareRepository || require('./repositories/firmwareRepository');
+  ctx.otaRepository = overrides.otaRepository || require('./repositories/otaRepository');
 
   ctx.deviceService = overrides.deviceService || require('./services/deviceService')(ctx);
   ctx.exerciseService = overrides.exerciseService || require('./services/exerciseService')(ctx);
@@ -41,6 +43,8 @@ module.exports = function createContext(overrides = {}) {
   ctx.eventService = overrides.eventService || require('./services/eventService')(ctx);
   ctx.analyticsService = overrides.analyticsService || require('./services/analyticsService')(ctx);
   ctx.controlService = overrides.controlService || require('./services/controlService')(ctx);
+  ctx.firmwareService = overrides.firmwareService || require('./services/firmwareService')(ctx);
+  ctx.otaService = overrides.otaService || require('./services/otaService')(ctx);
 
   // devices from a previous run are OFFLINE until re-registered
   ctx.deviceService.setAllOffline();

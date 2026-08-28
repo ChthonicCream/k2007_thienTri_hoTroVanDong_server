@@ -58,6 +58,8 @@ module.exports = function createDeviceService(ctx) {
     const device = deviceRepository.registerIfMissing(deviceId, {
       name: info.name,
       firmwareVersion: info.firmwareVersion,
+      hardwareModel: info.hardwareModel,
+      protocolVersion: info.protocolVersion,
       capabilities: info.capabilities || {}
     });
 

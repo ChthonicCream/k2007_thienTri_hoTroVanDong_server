@@ -17,10 +17,14 @@ module.exports = function createApp(ctx) {
 
   app.use('/api/devices', require('./routes/devices')(ctx));
   app.use('/api/devices', require('./routes/controls')(ctx));
+  app.use('/api/devices/:deviceId/ota', require('./routes/ota')(ctx));
   app.use('/api/exercises', require('./routes/exercises')(ctx));
   app.use('/api/sessions', require('./routes/sessions')(ctx));
   app.use('/api/telemetry', require('./routes/telemetry')(ctx));
   app.use('/api/progress', require('./routes/progress')(ctx));
+  app.use('/api/firmware', require('./routes/firmware')(ctx));
+  app.use('/api/ota', require('./routes/ota')(ctx));
+  app.use('/firmware', require('./routes/firmwareDownload')(ctx));
 
   app.use(express.static(path.join(__dirname, 'public')));
   app.get('/', (req, res) => {
