@@ -7,21 +7,26 @@
 var app = require('../app');
 var debug = require('debug')('k2007-thientri-hotrovandong-server:server');
 var http = require('http');
-var socket = require('../socketapi.js');
+var createContext = require('../context');
+var initSocket = require('../socket');
+var logger = require('../utils/logger');
+
+var ctx = createContext();
+var appInstance = app(ctx);
 
 /**
  * Get port from environment and store in Express.
  */
 
 var port = normalizePort(process.env.PORT || '3000');
-app.set('port', port);
+appInstance.set('port', port);
 
 /**
  * Create HTTP server.
  */
 
-var server = http.createServer(app);
-socket.io.attach(server);  
+var server = http.createServer(appInstance);
+initSocket(server, ctx);
 
 /**
  * Listen on provided port, on all network interfaces.
@@ -89,4 +94,5 @@ function onListening() {
     ? 'pipe ' + addr
     : 'port ' + addr.port;
   debug('Listening on ' + bind);
+  logger.info('Rehab server listening on port ' + addr.port);
 }

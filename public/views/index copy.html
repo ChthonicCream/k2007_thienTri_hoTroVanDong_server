@@ -33,6 +33,11 @@
       console.log('Connected to server');
     });
 
+
+    socket.on('servo1', function (data) {
+      console.log(data);
+    });
+
     servo1.addEventListener('input', debounce(() => {
       socket.emit('servo1', servo1.value);
     }, 300));

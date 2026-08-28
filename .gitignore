@@ -57,5 +57,10 @@ typings/
 # dotenv environment variables file
 .env
 
+# SQLite runtime database
+rehab.db
+rehab.db-shm
+rehab.db-wal
+
 # next.js build output
 .next
