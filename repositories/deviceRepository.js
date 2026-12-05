@@ -14,11 +14,6 @@ function get(id) {
   return row ? withParsed(row) : null;
 }
 
-function getBySocketId(socketId) {
-  const row = db.prepare('SELECT * FROM devices WHERE current_state LIKE ?').get(`%"socketId":"${socketId}"%`);
-  return row ? withParsed(row) : null;
-}
-
 function registerIfMissing(id, meta) {
   const now = nowIso();
   const existing = db.prepare('SELECT * FROM devices WHERE id = ?').get(id);
@@ -115,4 +110,4 @@ function withParsed(row) {
   return out;
 }
 
-module.exports = { list, get, getBySocketId, registerIfMissing, updateStatus, updateCurrentState, setAllOffline };
+module.exports = { list, get, registerIfMissing, updateStatus, updateCurrentState, setAllOffline };

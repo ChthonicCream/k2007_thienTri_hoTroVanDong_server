@@ -2,12 +2,9 @@
 // OTA end-to-end test: boots the real app + socket layer, connects mock ESP32 clients,
 // and exercises the full firmware upload → download → ota:start → progress → reboot →
 // reconnect → confirm flow, plus validation/guard rails.
-const http = require('http');
 const crypto = require('crypto');
 const { io } = require('socket.io-client');
-
-const PORT = 3599;
-const BASE = `http://127.0.0.1:${PORT}`;
+const { withTestServer } = require('./test-server');
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -23,25 +20,7 @@ function waitFor(client, event, timeout = 5000) {
   });
 }
 
-async function main() {
-  const createContext = require('../context');
-  const createApp = require('../app');
-  const initSocket = require('../socket');
-
-  const ctx = createContext();
-  const appInstance = createApp(ctx);
-  const server = http.createServer(appInstance);
-  initSocket(server, ctx);
-
-  await new Promise((r) => server.listen(PORT, r));
-
-  // clean prior-test state so the suite is repeatable across crashes
-  ctx.db.prepare(`DELETE FROM ota_updates WHERE id LIKE 'ota_%' OR device_id LIKE 'dev-ota-%'`).run();
-  ctx.db.prepare(`DELETE FROM commands WHERE device_id LIKE 'dev-ota-%'`).run();
-  ctx.db.prepare(`DELETE FROM events WHERE device_id LIKE 'dev-ota-%'`).run();
-  ctx.db.prepare(`DELETE FROM devices WHERE id LIKE 'dev-ota-%'`).run();
-  ctx.db.prepare(`DELETE FROM firmware`).run();
-
+async function main({ ctx, baseUrl: BASE }) {
   const results = {};
 
   function check(name, cond, extra) {
@@ -229,10 +208,9 @@ async function main() {
 
   web.close();
   espMain2.close();
-  server.close();
   console.log('\n===== OTA RESULTS =====');
   for (const [k, v] of Object.entries(results)) console.log(`${v ? 'PASS' : 'FAIL'}  ${k}`);
-  process.exit(Object.values(results).every(Boolean) ? 0 : 1);
+  process.exitCode = Object.values(results).every(Boolean) ? 0 : 1;
 }
 
 function form(fields) {
@@ -248,7 +226,7 @@ function blobify(buf, name) {
   return [new Blob([buf], { type: 'application/octet-stream' }), name];
 }
 
-main().catch((e) => {
+withTestServer(main).catch((e) => {
   console.error('TEST ERROR:', e.message);
-  process.exit(1);
+  process.exitCode = 1;
 });

@@ -75,7 +75,6 @@ const Socket = (() => {
     bus.emit('device:ack', a);
   });
 
-  socket.on('exercise:started', (p) => bus.emit('exercise:started', p));
   socket.on('exercise:updated', (p) => {
     Store.live.state.cycle = p.cycle;
     Store.live.state.totalCycles = p.totalCycles;
@@ -84,10 +83,6 @@ const Socket = (() => {
     if (p.exerciseId) Store.live.state.exerciseId = p.exerciseId;
     bus.emit('exercise:updated', p);
   });
-  socket.on('exercise:paused', () => bus.emit('exercise:paused'));
-  socket.on('exercise:resumed', () => bus.emit('exercise:resumed'));
-  socket.on('exercise:completed', () => bus.emit('exercise:completed'));
-  socket.on('exercise:stopped', () => bus.emit('exercise:stopped'));
 
   socket.on('session:created', (s) => {
     Store.session = s;

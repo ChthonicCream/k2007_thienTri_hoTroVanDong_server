@@ -161,4 +161,4 @@ function validateExerciseId(v) {
   return typeof v === 'string' && v.length >= 1 && v.length <= 64;
 }
 
-module.exports = { validateExercise, validateManual, validateExerciseId, validateSteps, checkSpeed, checkDirection, isPlainObject, isInteger };
+module.exports = { validateExercise, validateManual, validateExerciseId };

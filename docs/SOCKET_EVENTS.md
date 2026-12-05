@@ -1,82 +1,42 @@
-# Socket.IO Events
+# Socket.IO events
 
-Two namespaces: `/device` (ESP32) and `/` (browser frontend).
+ESP32 connects to `/device`, optionally supplying `auth: { deviceId }` for identification. The browser connects to `/`. See [firmware events](OTA.md#socketio).
 
-## ESP32 ↔ Backend (`/device`)
+## Device to server
 
-### ESP32 → Backend
 | Event | Payload |
-|---|---|
-| `device_connected` | `{ id, name?, firmwareVersion?, hardwareModel?, protocolVersion?, capabilities? }` — registers/updates device, marks ONLINE, emits `device:status` to web. **After an OTA**, the reported `firmwareVersion` is used to confirm the update |
-| `device_heartbeat` | `{ id }` or `{}` (uses socket auth) — refreshes `last_seen` |
-| `device_telemetry` | `{ deviceId?, sessionId?, state, motor1Speed, motor1Direction, motor1Running, motor2Speed, motor2Direction, motor2Running, exerciseId?, cycle?, totalCycles?, step?, phase?, rssi? }` — persisted + forwarded to web |
-| `device_event` | `{ sessionId?, type, data? }` where `type ∈ { EXERCISE_STARTED, EXERCISE_PAUSED, EXERCISE_RESUMED, EXERCISE_STOPPED, EXERCISE_COMPLETED, EMERGENCY_STOP, ERROR, ... }` |
-| `device_ack` | `{ commandId, status: "ack" }` — confirms a backend command was executed |
-| `command_ack` | alias of `device_ack` (OTA flow uses this name; both are handled) |
-| `device_error` | `{ commandId?, code?, message? }` — recorded as command/event failure |
+| --- | --- |
+| `device_connected` | `{ id, name?, firmwareVersion?, hardwareModel?, protocolVersion?, capabilities? }` |
+| `device_heartbeat` | Optional heartbeat metadata such as `rssi` |
+| `device_telemetry` | `{ state?, motor1Speed?, motor1Direction?, motor1Running?, motor2Speed?, motor2Direction?, motor2Running?, sessionId?, exerciseId?, cycle?, totalCycles?, step?, phase?, rssi? }` |
+| `device_event` | `{ sessionId?, type, data? }`, e.g. `EXERCISE_COMPLETED` |
+| `device_ack`, `command_ack` | `{ commandId, status, message? }`. Status is `ack`, `executed`, or `rejected` |
+| `device_error` | `{ commandId?, code?, message? }` |
 
-### ESP32 → Backend (OTA flow)
-| Event | Payload |
-|---|---|
-| `ota:started` | `{}` — device began the update |
-| `ota:progress` | `{ progress: 0-100 }` or `{ downloadedBytes, totalBytes }` |
-| `ota:verifying` | `{}` — checking SHA-256 |
-| `ota:installing` | `{}` — writing flash |
-| `ota:rebooting` | `{}` — about to reboot |
-| `ota:completed` | `{}` — flashed OK (final confirm still requires reconnect) |
-| `ota:failed` | `{ errorCode, errorMessage? }` — e.g. `OTA_HASH_MISMATCH`, `OTA_NETWORK_ERROR`, `OTA_FLASH_ERROR` |
+The server marks the device offline on disconnect or the [presence timeout](readme.md#cấu-hình). It records a command timeout if the device fails to acknowledge in time.
 
-### Backend → ESP32
+## Server to device
+
 | Event | Payload |
-|---|---|
-| `exercise:start` | `{ commandId, exerciseId, cycles, steps: [{ phase, direction, speed, durationMs }], sessionId }` |
-| `exercise:pause` | `{ commandId }` |
-| `exercise:resume` | `{ commandId }` |
-| `exercise:stop` | `{ commandId }` |
+| --- | --- |
+| `exercise:start` | `{ commandId, exerciseId, name, cycles, steps: [{ phase, direction, speed, durationMs }] }` |
+| `exercise:pause`, `exercise:resume`, `exercise:stop` | `{ commandId }` |
 | `motor:control` | `{ commandId, motor, direction, speed }` |
-| `motor:stop` | `{ commandId, motor? }` |
+| `motor:stop` | `{ commandId, motor: "all", speed: 0 }` |
 | `emergency:stop` | `{ commandId, reason }` |
-| `ota:start` | `{ commandId, type: "ota:start", version, url, sha256, size, hardwareModel?, protocolVersion? }` — device downloads `url` over HTTP, verifies `sha256`, flashes, reboots |
+| `ota:start` | [Firmware update command](OTA.md#socketio) |
 
-**Auth:** ESP32 may pass `auth: { deviceId }` at connection for server-side identification.
-Every delivered command waits for `device_ack`; on timeout (default `COMMAND_TIMEOUT_MS`=5000ms) it is
-marked `TIMEOUT` and broadcast to the web UI. Device marked `OFFLINE` after `DEVICE_TIMEOUT_MS`=15000ms
-without a heartbeat/telemetry.
+## Browser namespace
 
-## Frontend ↔ Backend (`/`)
+Send `command:manual` with motor, direction, and speed. Send `exercise:start` with `exerciseId`, or `exercise:pause`, `exercise:resume`, `exercise:stop`, `stop`, or `emergency_stop` with an optional reason for emergency stop. Supply `deviceId`, an optional `commandId`, and an acknowledgment callback for any command. Exercise start acknowledges with the created session.
 
-### Frontend → Backend (commands, camelCase event)
-| Event | Payload | Ack |
-|---|---|---|
-| `command:manual` | `{ commandId, deviceId, motor, direction, speed }` | `{ ok, commandId, ... }` |
-| `exercise:start` | `{ commandId, deviceId, exerciseId }` | `{ ok, session: {...} }` |
-| `exercise:pause` | `{ commandId, deviceId }` | `{ ok }` |
-| `exercise:resume` | `{ commandId, deviceId }` | `{ ok }` |
-| `exercise:stop` | `{ commandId, deviceId }` | `{ ok }` |
-| `stop` | `{ commandId, deviceId }` | `{ ok }` |
-| `emergency_stop` | `{ commandId, deviceId, reason? }` | `{ ok }` |
-
-`commandId` is optional client-side but recommended for correlating `device:ack`.
-
-### Backend → Frontend (state, kebab-case event)
-| Event | Payload |
-|---|---|
-| `device:status` | full device object (status `ONLINE` / `OFFLINE` / `ERROR`) |
-| `device:telemetry` | normalized telemetry sample (as received, always includes `deviceId`, `ts`) |
+| Server event | Payload |
+| --- | --- |
+| `device:status`, `device:telemetry` | Device snapshot or normalized sample with `deviceId` and `ts` |
 | `device:event` | `{ deviceId, sessionId?, type, data?, ts }` |
-| `device:ack` | `{ commandId, status: "SENT"|"ACKED"|"TIMEOUT"|"REJECTED", ... }` |
-| `exercise:started` | `{ deviceId, exerciseId, sessionId? }` |
-| `exercise:updated` | `{ deviceId, cycle, totalCycles, phase, state, step? }` |
-| `exercise:paused` / `exercise:resumed` / `exercise:completed` / `exercise:stopped` | `{ deviceId, sessionId? }` |
-| `emergency:stopped` | `{ deviceId, sessionId?, reason }` |
-| `session:created` | full session row (status RUNNING) |
-| `session:updated` | full session row |
-| `ota:status` | `{ ota }` — OTA state/progress changes (`PENDING→SENT→ACCEPTED→DOWNLOADING→VERIFYING→INSTALLING→REBOOTING→SUCCESS`) |
-| `ota:success` | `{ ota, deviceId, confirmedFirmwareVersion }` — confirmed after reconnect with the new firmware |
-| `ota:failed` | `{ ota, deviceId }` — `ota.error_code` / `ota.error_message` |
+| `device:ack` | `{ commandId, status, ... }`. Status includes `SENT`, `ACKED`, `EXECUTED`, `TIMEOUT`, and `REJECTED` |
+| `exercise:updated` | `{ deviceId, exerciseId, cycle, totalCycles, phase, state, step }` |
+| `session:created`, `session:updated` | Session row |
+| `ota:status`, `ota:success`, `ota:failed` | [Firmware update notifications](OTA.md#socketio) |
 
-## Legacy compatibility (namespace `/`)
-Existing pages still using old protocol keep working:
-- `message` → served (ring buffer of last 100 payloads)
-- `web-get-data` → ack with `{ ok, data }` buffer
-- `servo1` / `servo2` → forwarded to ESP as `motor:control` compatible messages
+Legacy browser clients can send `message` to add to the 100-entry sensor buffer, or request it with `web-get-data` and receive `web-send-data`. `servo1` and `servo2` forward to a connected device.

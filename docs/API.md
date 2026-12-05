@@ -1,109 +1,33 @@
-# Backend API Reference
+# REST API
 
-Base URL: `http://<host>:3000`. All endpoints return JSON.
+The server defaults to port 4000. Read endpoints return JSON arrays, objects, or the envelopes listed below. Errors return an HTTP status and typically `{ ok: false, error, message? }`.
 
-Convention: success → `{ ok: true, ...data }`, error → `{ ok: false, error: "message" }` with 4xx/5xx status.
+| Method | Route | Result or input |
+| --- | --- | --- |
+| GET | `/api/health` | `{ ok, name, time }` |
+| GET | `/api/devices`, `/api/devices/:id` | Device array or detail. An active session appears as `sessionId` |
+| POST | `/api/devices/:id/manual`, `/:id/stop`, `/:id/emergency-stop` | Manual motor command, stop all, emergency stop |
+| POST | `/api/devices/:id/exercise/start`, `/:id/exercise/pause`, `/:id/exercise/resume`, `/:id/exercise/stop` | Exercise controls. Start requires `exerciseId` |
+| GET | `/api/exercises`, `/api/exercises/:id` | List items include `step_count`. Detail includes `steps` |
+| POST | `/api/exercises` | Create, returns HTTP 201 |
+| PUT, DELETE | `/api/exercises/:id` | Update or delete |
+| GET | `/api/sessions` | `{ sessions, total }`. Filters are `deviceId`, `exerciseId`, `status`, `limit`, `offset` |
+| GET | `/api/sessions/:id`, `/:id/analytics`, `/:id/events`, `/:id/telemetry` | Detail, analytics, `{ events }`, or paginated `{ telemetry, total }` |
+| GET | `/api/telemetry` | `{ telemetry, total }`. Filters are `deviceId`, `limit`, `offset` |
+| GET | `/api/progress` | Aggregate stats and recent sessions. Accepts `limit` |
+| POST | `/api/firmware` | Multipart upload. File field `firmware`, text fields `version`, `releaseNotes`, `hardwareModel`, `protocolVersion` |
+| GET, DELETE | `/api/firmware/:id` | Metadata or delete. Active OTA blocks deletion |
+| GET | `/api/firmware`, `/firmware/:id/firmware.bin` | Firmware list or binary with `X-Checksum-Sha256` |
+| POST | `/api/devices/:id/ota` | Start with `{ firmwareId }`. HTTP 202 returns `{ ok, ota, commandId }` |
+| GET | `/api/devices/:id/ota`, `/api/ota`, `/api/ota/:id` | Device history, all updates, or one update |
 
-| Method | Route | Description |
-|---|---|---|
-| GET  | `/api/health` | Server health (`{ ok, name, time }`) |
-| GET  | `/api/devices` | List registered devices |
-| GET  | `/api/devices/:id` | Single device (includes `sessionId` when an exercise is active) |
-| POST | `/api/devices/:id/manual` | Manual motor command |
-| POST | `/api/devices/:id/stop` | Stop all motors |
-| POST | `/api/devices/:id/emergency-stop` | Emergency stop |
-| POST | `/api/devices/:id/exercise/start` | Start exercise |
-| POST | `/api/devices/:id/exercise/pause` | Pause exercise |
-| POST | `/api/devices/:id/exercise/resume` | Resume exercise |
-| POST | `/api/devices/:id/exercise/stop` | Stop exercise |
-| GET  | `/api/exercises` | List exercises (each has `step_count`) |
-| GET  | `/api/exercises/:id` | Exercise detail with `steps` |
-| POST | `/api/exercises` | Create exercise |
-| PUT  | `/api/exercises/:id` | Update exercise |
-| DELETE | `/api/exercises/:id` | Delete exercise |
-| GET  | `/api/sessions` | List sessions (`limit`, `offset`, `deviceId`, `exerciseId`, `status` filters) |
-| GET  | `/api/sessions/:id` | Session detail |
-| GET  | `/api/sessions/:id/telemetry` | Telemetry samples for session (paginated) |
-| GET  | `/api/sessions/:id/events` | Device events for session |
-| GET  | `/api/sessions/:id/analytics` | Computed session analytics |
-| GET  | `/api/telemetry` | Global raw telemetry (`limit`, `offset`, `deviceId`) |
-| GET  | `/api/progress` | Progress stats + recent sessions chart data (`limit`) |
-| POST | `/api/firmware` | Upload firmware (multipart: `firmware` file + `version`, `releaseNotes`, `hardwareModel`, `protocolVersion`) |
-| GET  | `/api/firmware` | List firmware versions |
-| GET  | `/api/firmware/:id` | Firmware detail (sha256, size, notes) |
-| DELETE | `/api/firmware/:id` | Delete firmware (409 if an OTA is active) |
-| GET  | `/firmware/:id/firmware.bin` | Download binary (header `X-Checksum-Sha256`) |
-| POST | `/api/devices/:id/ota` | Start OTA, body `{ firmwareId }` → 202 (guards: offline/busy/incompatible/concurrent) |
-| GET  | `/api/devices/:id/ota` | OTA history for device |
-| GET  | `/api/ota` | All OTA history |
-| GET  | `/api/ota/:id` | Single OTA record |
+Paths shortened to `/:id/…` in a row share that row's prefix.
 
-## Request bodies
+## Inputs
 
-### `POST /api/devices/:id/manual`
-```json
-{ "motor": 1, "direction": "FORWARD", "speed": 120 }
-```
-- `motor`: `1`, `2`, or `"all"` (default `1`)
-- `direction`: `FORWARD` | `REVERSE` | `STOP`
-- `speed`: integer `0..255`; must be `0` when `direction === "STOP"`
-
-### `POST /api/exercises`
-```json
-{
-  "name": "Slow Recovery",
-  "description": "Gentle knee movement",
-  "cycles": 10,
-  "type": "custom",
-  "steps": [
-    { "phase": "FORWARD", "direction": "FORWARD", "speed": 80, "durationMs": 3000 },
-    { "phase": "REST",    "direction": "STOP",   "speed": 0,  "durationMs": 1000 }
-  ]
-}
-```
-- Steps: 1..16 items; `phase`/`direction` in `FORWARD|REVERSE|REST` / `FORWARD|REVERSE|STOP`;
-  `durationMs` 500..600000; if `phase` given alone, `direction` is derived (`REST→STOP`).
-- `PUT` behaves like full update with the same shape.
-
-### `POST /api/devices/:id/exercise/start`
-```json
-{ "exerciseId": "basic-knee-01" }
-```
-
-### `POST /api/devices/:id/emergency-stop`
-```json
-{ "reason": "USER_REQUEST" }
-```
-
-## Device object (`GET /api/devices`)
-```json
-{
-  "id": "dev-01", "name": "Thien Tri K2007", "status": "ONLINE",
-  "online": true, "firmware_version": "1.0.0", "capabilities_json": "{\"motors\":2}",
-  "registered_at": "...", "last_seen": "...", "last_ip": "::1",
-  "current_state_json": "{...}", "sessionId": "ses_..."  // sessionId only when active
-}
-```
-
-## Exercise validation rules
-- `name`: string 2..100 chars (required)
-- `cycles`: integer 1..999 (required)
-- `durationMs`: integer 100..600000
-- `speed`: integer 0..255
-- UPDATE: `exerciseService` merges existing fields, then re-validates the full object;
-  when `steps` omitted, existing steps are preserved.
-
-## OTA (Firmware Management)
-
-Full protocol, state machine and error codes: see `docs/OTA.md`.
-
-- Upload is multipart (`firmware` file field). Backend computes SHA-256, validates `.bin`,
-  size > 0 and ≤ `FIRMWARE_MAX_SIZE` (default 8 MB, else `413 FILE_TOO_LARGE`).
-- `version` must be semver `major.minor.patch`; numeric compare (`1.10.0 > 1.9.0`).
-  Duplicate version → `409 DUPLICATE_VERSION`; firmware records are immutable.
-- `POST /api/devices/:id/ota` server-side guards → error codes:
-  `DEVICE_NOT_FOUND` (404), `DEVICE_OFFLINE` (409), `FIRMWARE_NOT_FOUND` (404/400),
-  `FIRMWARE_INCOMPATIBLE` (409), `DEVICE_BUSY` (409, exercise/manual/motors active),
-  `OTA_IN_PROGRESS` (409). Success → `202 { ok, ota, commandId }`.
-- OTA only counts as SUCCESS after the device reboots, reconnects and reports the new
-  `firmware_version` (`confirmed_firmware_version` on the ota record). A mismatch → `OTA_REVERTED`.
+- Manual control accepts `motor` (`1` by default, `2`, or `"all"`), `direction` (`FORWARD`, `REVERSE`, `STOP`), and integer `speed` (0–255). Manual `STOP` forces speed to zero.
+- Emergency stop accepts an optional `reason`, defaulting to `USER_REQUEST`.
+- Exercise creation requires a 2–100 character name, 1–999 cycles, and 1–64 steps. Optional fields include `id` (lowercase slug, up to 50 characters), `description`, and `type`.
+- Each step supplies a phase or direction. Phases are `FORWARD`, `REVERSE`, `REST`, `STOP`. Directions use the same list except `REST`, which derives `STOP`. Speed is 0–255 and must be zero for a stop step. Duration is 100–600000 ms. The [validator](../utils/validators.js) defines omitted-field defaults.
+- Exercise updates require `steps` and preserve the existing values of other fields when omitted.
+- [OTA upload and start validation](OTA.md) covers version checks, state guards, and error codes.

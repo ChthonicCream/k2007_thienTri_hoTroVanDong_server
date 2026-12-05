@@ -56,7 +56,7 @@ module.exports = function attachDeviceSocket(deviceNs, ctx) {
       logger.debug(`[device] telemetry event socket=${socket.id} deviceId=${deviceId} payload=${JSON.stringify(payload)}`);
       if (!deviceId) return;
       try {
-        ctx.telemetryService.handletTelemetry(deviceId, payload || {});
+        ctx.telemetryService.handleTelemetry(deviceId, payload || {});
       } catch (err) {
         logger.error(`[device] telemetry handler error device=${deviceId}:`, err);
       }

@@ -16,7 +16,6 @@ module.exports = {
   DEVICE_ERROR: 'device_error',
 
   // Backend -> ESP32 (namespace /device)
-  DEVICE_COMMAND: 'device:command',
   ESP_EXERCISE_START: 'exercise:start',
   ESP_EXERCISE_PAUSE: 'exercise:pause',
   ESP_EXERCISE_RESUME: 'exercise:resume',
@@ -49,13 +48,7 @@ module.exports = {
   WEB_DEVICE_TELEMETRY: 'device:telemetry',
   WEB_DEVICE_EVENT: 'device:event',
   WEB_DEVICE_ACK: 'device:ack',
-  WEB_EXERCISE_STARTED: 'exercise:started',
   WEB_EXERCISE_UPDATED: 'exercise:updated',
-  WEB_EXERCISE_PAUSED: 'exercise:paused',
-  WEB_EXERCISE_RESUMED: 'exercise:resumed',
-  WEB_EXERCISE_COMPLETED: 'exercise:completed',
-  WEB_EXERCISE_STOPPED: 'exercise:stopped',
-  WEB_EMERGENCY_STOPPED: 'emergency:stopped',
   WEB_SESSION_CREATED: 'session:created',
   WEB_SESSION_UPDATED: 'session:updated',
   WEB_OTA_STATUS: 'ota:status',

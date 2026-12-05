@@ -30,71 +30,39 @@ module.exports = function attachWebSocket(io, ctx) {
 
     // Legacy servo control (compat): forward to an online device if present.
     const forwardLegacyServo = (motorIndex, value) => {
-      const devices = ctx.deviceService.listDevices().filter((d) => d.online);
-      if (!devices.length) return;
+      const device = ctx.deviceService.listDevices().find((d) => d.online);
+      if (!device) return;
       // map 0..180 -> 0..255
       const speed = Math.max(0, Math.min(255, Math.round((Number(value) / 180) * 255)));
-      const direction = speed >= 128 ? 'FORWARD' : speed === 0 ? 'STOP' : 'FORWARD';
-      const device = devices[0];
       ctx.commandService.send(device.id, 'MANUAL_CONTROL', E.ESP_MOTOR_CONTROL, {
         motor: motorIndex,
-        direction: speed === 0 ? 'STOP' : direction,
+        direction: speed === 0 ? 'STOP' : 'FORWARD',
         speed
       });
     };
     socket.on(E.LEGACY_SERVO1, (value) => forwardLegacyServo(1, value));
     socket.on(E.LEGACY_SERVO2, (value) => forwardLegacyServo(2, value));
 
-    // ---- new protocol: frontend -> backend commands ----
-    const withDeviceId = (payload) => {
-      const p = payload || {};
-      return { ...p, deviceId: p.deviceId || ctx.defaultDeviceId || null };
-    };
-
-    socket.on(E.WEB_MANUAL_CONTROL, (payload, ack) => {
-      const p = withDeviceId(payload);
-      const result = ctx.controlService.manualControl(p.deviceId, p, { commandId: p.commandId });
-      if (typeof ack === 'function') ack(result);
-    });
-
-    socket.on(E.WEB_EXERCISE_START, (payload, ack) => {
-      const p = withDeviceId(payload);
-      const result = ctx.controlService.startExercise(p.deviceId, p.exerciseId, { commandId: p.commandId });
-      if (typeof ack === 'function') ack(result);
-    });
-
-    socket.on(E.WEB_EXERCISE_PAUSE, (payload, ack) => {
-      const p = withDeviceId(payload);
-      const result = ctx.controlService.pauseExercise(p.deviceId, { commandId: p.commandId });
-      if (typeof ack === 'function') ack(result);
-    });
-
-    socket.on(E.WEB_EXERCISE_RESUME, (payload, ack) => {
-      const p = withDeviceId(payload);
-      const result = ctx.controlService.resumeExercise(p.deviceId, { commandId: p.commandId });
-      if (typeof ack === 'function') ack(result);
-    });
-
-    socket.on(E.WEB_EXERCISE_STOP, (payload, ack) => {
-      const p = withDeviceId(payload);
-      const result = ctx.controlService.stopExercise(p.deviceId, { commandId: p.commandId });
-      if (typeof ack === 'function') ack(result);
-    });
-
-    socket.on(E.WEB_STOP, (payload, ack) => {
-      const p = withDeviceId(payload);
-      const result = ctx.controlService.stopAll(p.deviceId, { commandId: p.commandId });
-      if (typeof ack === 'function') ack(result);
-    });
-
-    socket.on(E.WEB_EMERGENCY_STOP, (payload, ack) => {
-      const p = withDeviceId(payload);
-      const result = ctx.controlService.emergencyStop(p.deviceId, {
-        commandId: p.commandId,
-        reason: p.reason || 'USER_REQUEST'
+    const controls = ctx.controlService;
+    function onCommand(event, dispatch) {
+      socket.on(event, (payload, ack) => {
+        const deviceId = payload?.deviceId || ctx.defaultDeviceId || null;
+        const body = { ...payload, deviceId };
+        const result = dispatch(body, { commandId: body.commandId });
+        if (typeof ack === 'function') ack(result);
       });
-      if (typeof ack === 'function') ack(result);
-    });
+    }
+
+    onCommand(E.WEB_MANUAL_CONTROL, (body, options) => controls.manualControl(body.deviceId, body, options));
+    onCommand(E.WEB_EXERCISE_START, (body, options) => controls.startExercise(body.deviceId, body.exerciseId, options));
+    onCommand(E.WEB_EXERCISE_PAUSE, (body, options) => controls.pauseExercise(body.deviceId, options));
+    onCommand(E.WEB_EXERCISE_RESUME, (body, options) => controls.resumeExercise(body.deviceId, options));
+    onCommand(E.WEB_EXERCISE_STOP, (body, options) => controls.stopExercise(body.deviceId, options));
+    onCommand(E.WEB_STOP, (body, options) => controls.stopAll(body.deviceId, options));
+    onCommand(E.WEB_EMERGENCY_STOP, (body, options) => controls.emergencyStop(body.deviceId, {
+      ...options,
+      reason: body.reason || 'USER_REQUEST'
+    }));
 
     socket.on('disconnect', (reason) => {
       logger.info(`[web] socket disconnected: ${socket.id} reason=${reason}`);

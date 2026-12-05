@@ -2,7 +2,7 @@
 
 const db = require('../db/database');
 
-function list({ limit = 100, offset = 0, deviceId, exerciseId, status } = {}) {
+function sessionFilters({ deviceId, exerciseId, status }) {
   const where = [];
   const params = [];
   if (deviceId) {
@@ -17,7 +17,11 @@ function list({ limit = 100, offset = 0, deviceId, exerciseId, status } = {}) {
     where.push('status = ?');
     params.push(status);
   }
-  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  return { whereSql: where.length ? `WHERE ${where.join(' AND ')}` : '', params };
+}
+
+function list({ limit = 100, offset = 0, ...filters } = {}) {
+  const { whereSql, params } = sessionFilters(filters);
   params.push(Math.min(Math.max(Number(limit) || 100, 1), 500), Math.max(Number(offset) || 0, 0));
   return db.prepare(`
     SELECT s.*, e.name AS exercise_name
@@ -29,22 +33,8 @@ function list({ limit = 100, offset = 0, deviceId, exerciseId, status } = {}) {
   `).all(...params);
 }
 
-function count({ deviceId, exerciseId, status } = {}) {
-  const where = [];
-  const params = [];
-  if (deviceId) {
-    where.push('device_id = ?');
-    params.push(deviceId);
-  }
-  if (exerciseId) {
-    where.push('exercise_id = ?');
-    params.push(exerciseId);
-  }
-  if (status) {
-    where.push('status = ?');
-    params.push(status);
-  }
-  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+function count(filters = {}) {
+  const { whereSql, params } = sessionFilters(filters);
   return db.prepare(`SELECT COUNT(*) AS c FROM sessions ${whereSql}`).get(...params).c;
 }
 
