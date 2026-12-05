@@ -3,7 +3,7 @@
 const { nowIso } = require('../utils/time');
 
 module.exports = function createEventService(ctx) {
-  const { logger, eventRepository, E } = ctx;
+  const { eventRepository, E } = ctx;
 
   function record(deviceId, { sessionId, type, data, ts }, { route = true, emit = true } = {}) {
     let sId = sessionId || null;
@@ -39,9 +39,5 @@ module.exports = function createEventService(ctx) {
     return record(deviceId, { type, data }, { route: false, emit: true });
   }
 
-  function listForSession(sessionId) {
-    return eventRepository.listBySession(sessionId);
-  }
-
-  return { record, recordSystem, listForSession };
+  return { record, recordSystem };
 };

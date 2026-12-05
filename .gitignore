@@ -65,5 +65,8 @@ rehab.db-wal
 # Uploaded firmware binaries
 uploads/
 
+# Local prototype and presentation archive
+/archive/
+
 # next.js build output
 .next

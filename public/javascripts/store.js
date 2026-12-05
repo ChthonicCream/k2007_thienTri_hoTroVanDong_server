@@ -57,18 +57,11 @@ function setSelectedDevice(id) {
   bus.emit('device:selected', id);
 }
 
-function deviceList() {
-  return API.get('/api/devices');
-}
-
 function refreshDevices() {
-  return deviceList().then((list) => {
+  return API.get('/api/devices').then((list) => {
     Store.devices = list || [];
     const sd = getSelectedDevice();
-    if (sd) {
-      const st = Store.devices.find((x) => x.id === sd.id);
-      Store.selectedDeviceId = st ? st.id : null;
-    }
+    if (sd) Store.selectedDeviceId = sd.id;
     Store.live.online = !!(sd && sd.online);
     Store.live.status = sd ? sd.status : 'OFFLINE';
     bus.emit('devices:changed');

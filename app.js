@@ -1,6 +1,5 @@
 var express = require('express');
 var path = require('path');
-var cookieParser = require('cookie-parser');
 var logger = require('morgan');
 
 module.exports = function createApp(ctx) {
@@ -9,7 +8,6 @@ module.exports = function createApp(ctx) {
   app.use(logger('dev'));
   app.use(express.json());
   app.use(express.urlencoded({ extended: false }));
-  app.use(cookieParser());
 
   app.get('/api/health', (req, res) => {
     res.json({ ok: true, name: 'k2007-thientri-hotrovandong-server', time: new Date().toISOString() });

@@ -29,10 +29,11 @@ var server = http.createServer(appInstance);
 initSocket(server, ctx);
 
 /**
- * Listen on provided port, on all network interfaces.
+ * Listen on the selected interface, or on all interfaces by default.
  */
 
-server.listen(port);
+var host = typeof port === 'number' ? process.env.HOST : undefined;
+server.listen(port, host);
 server.on('error', onError);
 server.on('listening', onListening);
 

@@ -2,7 +2,8 @@
 
 const path = require('path');
 const fs = require('fs');
-const Database = require('better-sqlite3');
+const { DatabaseSync } = require('node:sqlite');
+const withTransaction = require('./withTransaction');
 
 const dataDir = process.env.DATA_DIR || path.join(__dirname, '..');
 const dbPath = process.env.DB_PATH || path.join(dataDir, 'rehab.db');
@@ -11,9 +12,8 @@ if (!fs.existsSync(path.dirname(dbPath))) {
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 }
 
-const db = new Database(dbPath);
-db.pragma('journal_mode = WAL');
-db.pragma('foreign_keys = ON');
+const db = new DatabaseSync(dbPath);
+db.exec('PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON');
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS devices (
@@ -150,7 +150,7 @@ CREATE INDEX IF NOT EXISTS idx_ota_created ON ota_updates(created_at);
 `);
 
 // lightweight migrations for columns added after the initial schema
-(function migrate() {
+withTransaction(db, () => {
   function ensureColumn(table, column, ddl) {
     const cols = db.prepare(`PRAGMA table_info(${table})`).all();
     if (!cols.some((c) => c.name === column)) {
@@ -159,6 +159,6 @@ CREATE INDEX IF NOT EXISTS idx_ota_created ON ota_updates(created_at);
   }
   ensureColumn('devices', 'hardware_model', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('devices', 'protocol_version', "TEXT NOT NULL DEFAULT ''");
-})();
+});
 
 module.exports = db;

@@ -3,12 +3,10 @@
 const { nowIso } = require('../utils/time');
 
 const SAMPLE_MS = parseInt(process.env.TELEMETRY_SAMPLE_MS, 10) || 500;
-const RING_SIZE = parseInt(process.env.TELEMETRY_RING_SIZE, 10) || 600;
 
 module.exports = function createTelemetryService(ctx) {
   const { logger, telemetryRepository } = ctx;
 
-  const ring = new Map(); // deviceId -> sample[]
   const lastPersist = new Map(); // deviceId -> ms
   const lastSignificant = new Map(); // deviceId -> {cycle, step, phase, state}
 
@@ -53,22 +51,12 @@ module.exports = function createTelemetryService(ctx) {
     };
   }
 
-  function pushRing(deviceId, sample) {
-    let arr = ring.get(deviceId);
-    if (!arr) {
-      arr = [];
-      ring.set(deviceId, arr);
-    }
-    arr.push(sample);
-    if (arr.length > RING_SIZE) arr.splice(0, arr.length - RING_SIZE);
-  }
-
   function sayChanged(prev, s) {
     if (!prev) return true;
     return prev.cycle !== s.cycle || prev.step !== s.step || prev.phase !== s.phase || prev.state !== s.state;
   }
 
-  function handletTelemetry(deviceId, raw) {
+  function handleTelemetry(deviceId, raw) {
     const s = normalize(raw, deviceId);
     logger.debug(`telemetry in device=${deviceId} m1=${s.motor1Speed}`);
     ctx.deviceService.onTelemetryBeat(deviceId);
@@ -88,7 +76,6 @@ module.exports = function createTelemetryService(ctx) {
       telemetryRepository.insert({ ...s, sessionId });
     }
 
-    pushRing(deviceId, s);
     ctx.deviceService.updateLiveTelemetry(deviceId, s, sessionId);
 
     logger.debug(`telemetry emit device=${deviceId} web=${!!ctx.io}`);
@@ -128,15 +115,5 @@ module.exports = function createTelemetryService(ctx) {
     return s;
   }
 
-  function getRecent(deviceId, limit = 200) {
-    const arr = ring.get(deviceId) || [];
-    return arr.slice(-limit);
-  }
-
-  function lastPersistedTs(deviceId) {
-    const row = telemetryRepository.lastPersistedForDevice(deviceId);
-    return row ? row.ts : null;
-  }
-
-  return { handletTelemetry, getRecent, lastPersistedTs };
+  return { handleTelemetry };
 };

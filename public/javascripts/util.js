@@ -30,10 +30,7 @@ function fmtClock(iso) {
 }
 
 function fmtDT(iso) {
-  if (!iso) return '-';
-  const d = new Date(iso);
-  const p = (n) => String(n).padStart(2, '0');
-  return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + fmtClock(iso);
+  return iso ? fmtDate(iso) + ' ' + fmtClock(iso) : '-';
 }
 
 function fmtDate(iso) {
@@ -45,14 +42,6 @@ function fmtDate(iso) {
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
-}
-
-function debounce(fn, delay) {
-  let t;
-  return (...args) => {
-    clearTimeout(t);
-    t = setTimeout(() => fn(...args), delay);
-  };
 }
 
 function phaseColor(phase) {
@@ -108,7 +97,6 @@ window.fmtDur = fmtDur;
 window.fmtClock = fmtClock;
 window.fmtDT = fmtDT;
 window.fmtDate = fmtDate;
-window.debounce = debounce;
 window.phaseColor = phaseColor;
 window.statusBadge = statusBadge;
 window.sessionStatusBadge = sessionStatusBadge;
