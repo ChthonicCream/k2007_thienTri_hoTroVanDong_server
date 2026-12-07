@@ -1,6 +1,7 @@
 'use strict';
 
 const db = require('../db/database');
+const withTransaction = require('../db/withTransaction');
 const { nowIso } = require('../utils/time');
 
 function list() {
@@ -33,11 +34,10 @@ function insert(exercise, steps) {
   const insertStep = db.prepare(
     'INSERT INTO exercise_steps (exercise_id, step_index, phase, direction, speed, duration_ms) VALUES (?, ?, ?, ?, ?, ?)'
   );
-  const tx = db.transaction(() => {
+  withTransaction(db, () => {
     insertEx.run(exercise.id, exercise.name, exercise.description, exercise.type, exercise.cycles, now, now);
     steps.forEach((step, i) => insertStep.run(exercise.id, i, step.phase, step.direction, step.speed, step.durationMs));
   });
-  tx();
   return getWithSteps(exercise.id);
 }
 
@@ -52,19 +52,16 @@ function update(id, fields, steps) {
     }
   }
   params.push(id);
-  db.prepare(`UPDATE exercises SET ${sets.join(', ')} WHERE id = ?`).run(...params);
-
-  if (Array.isArray(steps)) {
-    const del = db.prepare('DELETE FROM exercise_steps WHERE exercise_id = ?');
-    const insertStep = db.prepare(
-      'INSERT INTO exercise_steps (exercise_id, step_index, phase, direction, speed, duration_ms) VALUES (?, ?, ?, ?, ?, ?)'
-    );
-    const tx = db.transaction(() => {
-      del.run(id);
+  withTransaction(db, () => {
+    db.prepare(`UPDATE exercises SET ${sets.join(', ')} WHERE id = ?`).run(...params);
+    if (Array.isArray(steps)) {
+      db.prepare('DELETE FROM exercise_steps WHERE exercise_id = ?').run(id);
+      const insertStep = db.prepare(
+        'INSERT INTO exercise_steps (exercise_id, step_index, phase, direction, speed, duration_ms) VALUES (?, ?, ?, ?, ?, ?)'
+      );
       steps.forEach((step, i) => insertStep.run(id, i, step.phase, step.direction, step.speed, step.durationMs));
-    });
-    tx();
-  }
+    }
+  });
   return getWithSteps(id);
 }
 

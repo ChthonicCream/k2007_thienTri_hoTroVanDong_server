@@ -32,13 +32,4 @@ function isGreater(a, b) {
   return compare(a, b) > 0;
 }
 
-// pick the semver-greatest from a list of version strings (ignores invalid)
-function greatest(list) {
-  let best = null;
-  for (const v of list || []) {
-    if (best === null || isGreater(v, best)) best = v;
-  }
-  return best;
-}
-
-module.exports = { parse, isValid, compare, isGreater, greatest };
+module.exports = { isValid, compare, isGreater };

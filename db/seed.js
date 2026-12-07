@@ -1,6 +1,7 @@
 'use strict';
 
 const db = require('./database');
+const withTransaction = require('./withTransaction');
 
 const SEED_EXERCISES = [
   {
@@ -52,9 +53,6 @@ const SEED_EXERCISES = [
 ];
 
 function seed() {
-  const count = db.prepare('SELECT COUNT(*) AS c FROM exercises').get().c;
-  if (count > 0) return;
-
   const now = new Date().toISOString();
   const insertExercise = db.prepare(
     'INSERT INTO exercises (id, name, description, type, cycles, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
@@ -63,7 +61,9 @@ function seed() {
     'INSERT INTO exercise_steps (exercise_id, step_index, phase, direction, speed, duration_ms) VALUES (?, ?, ?, ?, ?, ?)'
   );
 
-  const run = db.transaction(() => {
+  withTransaction(db, () => {
+    const count = db.prepare('SELECT COUNT(*) AS c FROM exercises').get().c;
+    if (count > 0) return;
     for (const ex of SEED_EXERCISES) {
       insertExercise.run(ex.id, ex.name, ex.description, ex.type, ex.cycles, now, now);
       ex.steps.forEach((step, i) => {
@@ -71,7 +71,6 @@ function seed() {
       });
     }
   });
-  run();
 }
 
 seed();
