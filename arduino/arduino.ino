@@ -28,6 +28,45 @@
 #endif
 #endif
 
+#ifndef ASSISTIVE_FIRMWARE_VERSION
+#define ASSISTIVE_FIRMWARE_VERSION "1.0.0"
+#endif
+
+#ifndef ASSISTIVE_DEVICE_TOKEN
+#define ASSISTIVE_DEVICE_TOKEN ""
+#endif
+
+#ifndef ASSISTIVE_ENABLE_OTA
+#if defined(CONFIG_IDF_TARGET_ESP32) && !defined(ASSISTIVE_WOKWI)
+#define ASSISTIVE_ENABLE_OTA 1
+#else
+#define ASSISTIVE_ENABLE_OTA 0
+#endif
+#endif
+
+#ifndef ASSISTIVE_BATTERY_PIN
+#define ASSISTIVE_BATTERY_PIN -1
+#endif
+
+#ifndef ASSISTIVE_BATTERY_DIVIDER
+#define ASSISTIVE_BATTERY_DIVIDER 2.0f
+#endif
+
+#ifndef ASSISTIVE_BATTERY_MIN_V
+#define ASSISTIVE_BATTERY_MIN_V 3.30f
+#endif
+
+#ifndef ASSISTIVE_BATTERY_MAX_V
+#define ASSISTIVE_BATTERY_MAX_V 4.20f
+#endif
+
+#if ASSISTIVE_ENABLE_OTA
+#include <HTTPClient.h>
+#include <SHA2Builder.h>
+#include <Update.h>
+#include <WiFiClientSecure.h>
+#endif
+
 #if ASSISTIVE_BENCH_PWM
 #include <esp_arduino_version.h>
 #if !defined(CONFIG_IDF_TARGET_ESP32)
@@ -97,6 +136,28 @@ bool hasPwm() {
 #if ASSISTIVE_BENCH_PWM
     return pwmReady;
 #else
+    return false;
+#endif
+}
+
+bool readBattery(float& voltage, float& pct) {
+#if ASSISTIVE_BATTERY_PIN >= 0
+    uint32_t totalMv = 0;
+    for (int i = 0; i < 8; ++i) {
+        totalMv += analogReadMilliVolts(ASSISTIVE_BATTERY_PIN);
+    }
+    voltage = (static_cast<float>(totalMv) / 8000.0f) * ASSISTIVE_BATTERY_DIVIDER;
+    float span = ASSISTIVE_BATTERY_MAX_V - ASSISTIVE_BATTERY_MIN_V;
+    if (span <= 0.0f) span = 1.0f;
+    pct = ((voltage - ASSISTIVE_BATTERY_MIN_V) / span) * 100.0f;
+    if (pct < 0.0f) pct = 0.0f;
+    if (pct > 100.0f) pct = 100.0f;
+    voltage = roundf(voltage * 100.0f) / 100.0f;
+    pct = roundf(pct * 10.0f) / 10.0f;
+    return true;
+#else
+    (void)voltage;
+    (void)pct;
     return false;
 #endif
 }
@@ -255,15 +316,22 @@ void sendConnected() {
     JsonObject body = eventBody(packet, "device_connected");
     body["id"] = deviceId;
     body["name"] = hasPwm() ? "Assistive Frame (PWM bench)" : "Assistive Frame (dry run)";
-    body["firmwareVersion"] = "1.0.0";
+    body["firmwareVersion"] = ASSISTIVE_FIRMWARE_VERSION;
     body["hardwareModel"] = CONFIG_IDF_TARGET;
     body["protocolVersion"] = "1";
     body["rssi"] = WiFi.RSSI();
+    float batV = 0.0f, batPct = 0.0f;
+    const bool hasBat = readBattery(batV, batPct);
+    if (hasBat) {
+        body["batteryVoltage"] = batV;
+        body["batteryPct"] = batPct;
+    }
     JsonObject capabilities = body["capabilities"].to<JsonObject>();
     capabilities["motors"] = 2;
-    capabilities["ota"] = false;
+    capabilities["ota"] = static_cast<bool>(ASSISTIVE_ENABLE_OTA);
     capabilities["pwmOutput"] = hasPwm();
     capabilities["localButtons"] = static_cast<bool>(ASSISTIVE_LOCAL_BUTTONS);
+    capabilities["batterySensor"] = hasBat;
     if (publish(packet)) Serial.printf("Joined /device and sent device_connected for %s\n", deviceId);
 }
 
@@ -271,6 +339,11 @@ void sendHeartbeat() {
     JsonDocument packet;
     JsonObject body = eventBody(packet, "device_heartbeat");
     body["rssi"] = WiFi.RSSI();
+    float batV = 0.0f, batPct = 0.0f;
+    if (readBattery(batV, batPct)) {
+        body["batteryVoltage"] = batV;
+        body["batteryPct"] = batPct;
+    }
     publish(packet);
 }
 
@@ -293,6 +366,11 @@ void sendTelemetry() {
     body["motor2Direction"] = directionName(motion.motor(1).direction);
     body["motor2Running"] = motion.motor(1).speed > 0;
     body["rssi"] = WiFi.RSSI();
+    float batV = 0.0f, batPct = 0.0f;
+    if (readBattery(batV, batPct)) {
+        body["batteryVoltage"] = batV;
+        body["batteryPct"] = batPct;
+    }
     publish(packet);
 }
 
@@ -371,6 +449,135 @@ const char* manualCommand(JsonObjectConst body, uint32_t now) {
     return motion.manual(index - 1, motor, now) ? nullptr : "Exercise is active";
 }
 
+#if ASSISTIVE_ENABLE_OTA
+void sendOtaEvent(const char* eventName, int progress = -1, const char* errorCode = nullptr, const char* errorMessage = nullptr) {
+    JsonDocument packet;
+    JsonObject body = eventBody(packet, eventName);
+    if (progress >= 0) body["progress"] = progress;
+    if (errorCode) body["errorCode"] = errorCode;
+    if (errorMessage) body["errorMessage"] = errorMessage;
+    publish(packet);
+}
+
+void performOta(const char* commandId, const char* url, const char* expectedSha, size_t expectedSize) {
+    if (motion.emergencyLatched() || motion.exerciseActive()) {
+        sendAck(commandId, "Device is busy or emergency stop is latched", true);
+        return;
+    }
+    if (!url || !*url || !expectedSha || strlen(expectedSha) != 64) {
+        sendAck(commandId, "Invalid OTA URL or SHA-256", true);
+        return;
+    }
+
+    motion.stop();
+    exerciseId = "";
+    outputsChanged();
+    sendAck(commandId, nullptr, true);
+    sendOtaEvent("ota:started");
+
+    HTTPClient http;
+    WiFiClient plainClient;
+    WiFiClientSecure secureClient;
+    const bool isHttps = strncmp(url, "https://", 8) == 0;
+    if (isHttps) {
+        secureClient.setInsecure();
+        if (!http.begin(secureClient, url)) {
+            sendOtaEvent("ota:failed", -1, "OTA_NETWORK_ERROR", "Could not open HTTPS connection");
+            return;
+        }
+    } else {
+        if (!http.begin(plainClient, url)) {
+            sendOtaEvent("ota:failed", -1, "OTA_NETWORK_ERROR", "Could not open HTTP connection");
+            return;
+        }
+    }
+
+    const int status = http.GET();
+    if (status != HTTP_CODE_OK) {
+        http.end();
+        sendOtaEvent("ota:failed", -1, "OTA_NETWORK_ERROR", "Firmware download returned non-200 status");
+        return;
+    }
+
+    const int contentLen = http.getSize();
+    const size_t totalBytes = expectedSize > 0 ? expectedSize : (contentLen > 0 ? static_cast<size_t>(contentLen) : 0);
+    if (!Update.begin(totalBytes > 0 ? totalBytes : UPDATE_SIZE_UNKNOWN)) {
+        http.end();
+        sendOtaEvent("ota:failed", -1, "OTA_INSUFFICIENT_SPACE", "Not enough flash space for OTA");
+        return;
+    }
+
+    SHA256Builder sha;
+    sha.begin();
+
+    WiFiClient* stream = http.getStreamPtr();
+    uint8_t buf[2048];
+    size_t downloaded = 0;
+    int lastPct = -1;
+    uint32_t lastReadMs = millis();
+
+    while (http.connected() && (contentLen <= 0 || downloaded < static_cast<size_t>(contentLen))) {
+        const size_t avail = stream->available();
+        if (avail == 0) {
+            socket.loop();
+            if (millis() - lastReadMs > 15000) {
+                Update.abort();
+                http.end();
+                sendOtaEvent("ota:failed", -1, "OTA_NETWORK_ERROR", "Firmware stream timed out");
+                return;
+            }
+            delay(1);
+            continue;
+        }
+        const size_t toRead = avail > sizeof(buf) ? sizeof(buf) : avail;
+        const int readLen = stream->readBytes(buf, toRead);
+        if (readLen <= 0) continue;
+        lastReadMs = millis();
+
+        if (Update.write(buf, static_cast<size_t>(readLen)) != static_cast<size_t>(readLen)) {
+            Update.abort();
+            http.end();
+            sendOtaEvent("ota:failed", -1, "OTA_FLASH_ERROR", "Flash write failed");
+            return;
+        }
+        sha.add(buf, static_cast<size_t>(readLen));
+        downloaded += static_cast<size_t>(readLen);
+
+        if (totalBytes > 0) {
+            const int pct = static_cast<int>((downloaded * 100ULL) / totalBytes);
+            if (pct >= lastPct + 10 || pct == 100) {
+                lastPct = pct;
+                sendOtaEvent("ota:progress", pct > 100 ? 100 : pct);
+            }
+        }
+        socket.loop();
+    }
+
+    http.end();
+    sendOtaEvent("ota:verifying");
+
+    sha.calculate();
+    const String actualSha = sha.toString();
+
+    if (!actualSha.equalsIgnoreCase(expectedSha)) {
+        Update.abort();
+        sendOtaEvent("ota:failed", -1, "OTA_HASH_MISMATCH", "Downloaded firmware SHA-256 mismatch");
+        return;
+    }
+
+    sendOtaEvent("ota:installing");
+    if (!Update.end(true)) {
+        sendOtaEvent("ota:failed", -1, "OTA_FLASH_ERROR", "Failed to finalize OTA image");
+        return;
+    }
+
+    sendOtaEvent("ota:rebooting");
+    sendOtaEvent("ota:completed");
+    delay(250);
+    ESP.restart();
+}
+#endif
+
 void dispatchCommand(const char* event, JsonObjectConst body) {
     const char* commandId = body["commandId"] | "";
     if (!*commandId) return;
@@ -380,7 +587,16 @@ void dispatchCommand(const char* event, JsonObjectConst body) {
     bool clearExercise = false;
 
     if (!strcmp(event, "ota:start")) {
+#if ASSISTIVE_ENABLE_OTA
+        performOta(
+            commandId,
+            body["url"] | "",
+            body["sha256"] | "",
+            body["size"] | 0
+        );
+#else
         sendAck(commandId, "OTA flashing is disabled on this firmware", true);
+#endif
         return;
     }
     if (!strcmp(event, "emergency:stop")) {
@@ -431,7 +647,15 @@ void onSocketEvent(WStype_t type, uint8_t* payload, size_t length) {
 
     if (linkState == LinkState::WaitingForOpen && payload[0] == '0') {
         linkState = LinkState::Joining;
-        if (!socket.sendTXT(namespaceConnect)) closeTransport();
+        String joinFrame(namespaceConnect);
+        if (strlen(ASSISTIVE_DEVICE_TOKEN) > 0) {
+            JsonDocument authDoc;
+            authDoc["token"] = ASSISTIVE_DEVICE_TOKEN;
+            String authJson;
+            serializeJson(authDoc, authJson);
+            joinFrame += authJson;
+        }
+        if (!socket.sendTXT(joinFrame)) closeTransport();
     } else if (payload[0] == '1') {
         closeTransport();
     } else if (payload[0] == '2') {

@@ -4,10 +4,10 @@ Node's built-in SQLite driver uses WAL and foreign keys. The default file is `re
 
 | Table | Role |
 | --- | --- |
-| `devices` | Registration, firmware/hardware/protocol versions, status, JSON capabilities and state, last-seen timestamps |
+| `devices` | Registration, firmware/hardware/protocol versions, latest battery %, voltage, status, JSON capabilities and state, last-seen timestamps |
 | `exercises`, `exercise_steps` | Exercise metadata and zero-based steps. Deleting an exercise cascades to its steps |
 | `sessions` | Exercise lifecycle and cycle counts. Completion sets completed cycles to the total |
-| `telemetry` | Samples linked to a device and, when available, a session. State, phase, step, or cycle changes bypass the sampling interval |
+| `telemetry` | Samples linked to a device and, when available, a session (including `rssi`, `battery_pct`, `battery_voltage`). State, phase, step, or cycle changes bypass the sampling interval |
 | `events`, `commands` | Lifecycle events, command payloads, acknowledgment status, and timestamps |
 | `firmware`, `ota_updates` | Unique version and binary metadata, update history, progress, errors, and confirmed version |
 

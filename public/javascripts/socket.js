@@ -68,6 +68,8 @@ const Socket = (() => {
       if (t.step !== undefined && t.step !== null) Store.live.state.step = t.step;
       if (t.exerciseId) Store.live.state.exerciseId = t.exerciseId;
       if (t.rssi != null) Store.live.state.rssi = t.rssi;
+      if (t.batteryPct != null) Store.live.state.batteryPct = t.batteryPct;
+      if (t.batteryVoltage != null) Store.live.state.batteryVoltage = t.batteryVoltage;
     }
     bus.emit('device:telemetry', t);
   });

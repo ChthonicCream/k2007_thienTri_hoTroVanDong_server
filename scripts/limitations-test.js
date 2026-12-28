@@ -220,7 +220,40 @@ function connectSocket(base, ns, auth) {
     });
     check('rollback returns 404 when no previous version exists', noTargetRes.status === 404);
 
-    // 5. Integrity check detects missing binary
+    // 5. Battery & RSSI telemetry persistence + device analytics
+    esp.emit('device_telemetry', {
+      state: 'READY',
+      motor1Speed: 0,
+      motor1Direction: 'STOP',
+      motor1Running: false,
+      rssi: -62,
+      batteryPct: 84.5,
+      batteryVoltage: 4.02
+    });
+    await new Promise((r) => setTimeout(r, 80));
+
+    const devAnalyticRes = await fetch(`${base}/api/devices/dev-auth-1/analytics`, {
+      headers: { Authorization: 'Bearer test-api-secret-123' }
+    });
+    const devAnalytic = await devAnalyticRes.json();
+    check(
+      'device analytics returns battery & RSSI history',
+      devAnalyticRes.status === 200 &&
+        devAnalytic.latestBatteryPct === 84.5 &&
+        devAnalytic.latestBatteryVoltage === 4.02 &&
+        devAnalytic.latestRssi === -62 &&
+        Array.isArray(devAnalytic.history) &&
+        devAnalytic.history.length >= 1,
+      `bat=${devAnalytic.latestBatteryPct}% rssi=${devAnalytic.latestRssi}`
+    );
+
+    const progFilteredRes = await fetch(`${base}/api/progress?deviceId=dev-auth-1`, {
+      headers: { Authorization: 'Bearer test-api-secret-123' }
+    });
+    const progFiltered = await progFilteredRes.json();
+    check('progress supports deviceId filter', progFilteredRes.status === 200 && typeof progFiltered.totalSessions === 'number');
+
+    // 6. Integrity check detects missing binary
     fs.rmSync(ctx.firmwareService.storagePath(fw100.id), { force: true });
     const integrity = ctx.firmwareService.verifyIntegrity();
     check('verifyIntegrity detects missing firmware binary', integrity.missing.length === 1 && integrity.missing[0].id === fw100.id);

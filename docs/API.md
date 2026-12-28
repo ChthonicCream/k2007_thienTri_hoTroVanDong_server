@@ -8,7 +8,8 @@ The server defaults to port 4000. Read endpoints return JSON arrays, objects, or
 | GET | `/api/auth/status` | `{ ok, authEnabled, authenticated }` (always public) |
 | POST | `/api/auth/login` | `{ token }` sets the `auth_token` cookie when `API_TOKEN` is enabled |
 | POST | `/api/auth/logout` | Clears the `auth_token` cookie |
-| GET | `/api/devices`, `/api/devices/:id` | Device array or detail. An active session appears as `sessionId` |
+| GET | `/api/devices`, `/api/devices/:id` | Device array or detail. An active session appears as `sessionId` (includes `rssi`, `batteryPct`, `batteryVoltage`) |
+| GET | `/api/devices/:id/analytics` | Per-device session totals, RSSI/battery summary, OTA count, and `{ history }` (`?limit=120`) |
 | POST | `/api/devices/:id/manual`, `/:id/stop`, `/:id/emergency-stop` | Manual motor command, stop all, emergency stop |
 | POST | `/api/devices/:id/exercise/start`, `/:id/exercise/pause`, `/:id/exercise/resume`, `/:id/exercise/stop` | Exercise controls. Start requires `exerciseId` |
 | GET | `/api/exercises`, `/api/exercises/:id` | List items include `step_count`. Detail includes `steps` |
@@ -17,7 +18,7 @@ The server defaults to port 4000. Read endpoints return JSON arrays, objects, or
 | GET | `/api/sessions` | `{ sessions, total }`. Filters are `deviceId`, `exerciseId`, `status`, `limit`, `offset` |
 | GET | `/api/sessions/:id`, `/:id/analytics`, `/:id/events`, `/:id/telemetry` | Detail, analytics, `{ events }`, or paginated `{ telemetry, total }` |
 | GET | `/api/telemetry` | `{ telemetry, total }`. Filters are `deviceId`, `limit`, `offset` |
-| GET | `/api/progress` | Aggregate stats and recent sessions. Accepts `limit` |
+| GET | `/api/progress` | Aggregate stats and recent sessions. Accepts `limit` and optional `deviceId` |
 | POST | `/api/firmware` | Multipart upload. File field `firmware`, text fields `version`, `releaseNotes`, `hardwareModel`, `protocolVersion` |
 | GET, DELETE | `/api/firmware/:id` | Metadata or delete. Active OTA blocks deletion |
 | GET | `/api/firmware`, `/firmware/:id/firmware.bin` | Firmware list or binary with `X-Checksum-Sha256` |

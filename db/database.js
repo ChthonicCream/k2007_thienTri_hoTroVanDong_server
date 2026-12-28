@@ -159,6 +159,11 @@ withTransaction(db, () => {
   }
   ensureColumn('devices', 'hardware_model', "TEXT NOT NULL DEFAULT ''");
   ensureColumn('devices', 'protocol_version', "TEXT NOT NULL DEFAULT ''");
+  ensureColumn('devices', 'battery_pct', 'REAL');
+  ensureColumn('devices', 'battery_voltage', 'REAL');
+  ensureColumn('telemetry', 'rssi', 'INTEGER');
+  ensureColumn('telemetry', 'battery_pct', 'REAL');
+  ensureColumn('telemetry', 'battery_voltage', 'REAL');
 });
 
 module.exports = db;

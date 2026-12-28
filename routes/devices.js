@@ -15,5 +15,11 @@ module.exports = function createDevicesRouter(ctx) {
     res.json(device);
   });
 
+  router.get('/:id/analytics', (req, res) => {
+    const analytics = ctx.analyticsService.getDeviceAnalytics(req.params.id, { limit: req.query.limit });
+    if (!analytics) return res.status(404).json({ ok: false, error: 'Device not found' });
+    res.json(analytics);
+  });
+
   return router;
 };

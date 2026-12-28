@@ -2,7 +2,23 @@
 
 The [sketch](arduino.ino) joins the server's `/device` namespace on port 4000. It registers the board, acknowledges motor and exercise commands, and reports telemetry. Exercise steps use motor 1 because the server's exercise format has no motor selector. Manual commands can address either motor.
 
-The default build simulates motor outputs. Manual commands expire after two seconds per motor. Connection loss clears pending motion, and emergency stop remains latched until device reset. The sketch rejects OTA flashing.
+The default build simulates motor outputs. Manual commands expire after two seconds per motor. Connection loss clears pending motion, and emergency stop remains latched until device reset. On classic ESP32 (`ASSISTIVE_ENABLE_OTA=1` by default, disabled on ESP32-C3 `no_ota` and Wokwi builds), the sketch supports over-the-internet OTA firmware flashing with SHA-256 verification and automatic reboot.
+
+### Build-time configuration flags
+
+Override any flag before including headers or via `--build-property compiler.cpp.extra_flags`:
+
+| Flag | Default | Purpose |
+| --- | --- | --- |
+| `ASSISTIVE_SERVER_HOST` | `"SET_SERVER_IP"` | Server hostname or LAN IP |
+| `ASSISTIVE_FIRMWARE_VERSION` | `"1.0.0"` | Reported firmware version (bump when uploading a new OTA `.bin`) |
+| `ASSISTIVE_DEVICE_TOKEN` | `""` | Optional `DEVICE_TOKEN` sent in the `/device` Socket.IO auth handshake |
+| `ASSISTIVE_ENABLE_OTA` | `1` (classic ESP32) / `0` (C3, Wokwi) | Enables HTTP/HTTPS OTA download, SHA-256 verify, and `Update.end(true)` |
+| `ASSISTIVE_BATTERY_PIN` | `-1` (disabled) | ADC GPIO pin for voltage-divider battery sensing |
+| `ASSISTIVE_BATTERY_DIVIDER` | `2.0f` | Voltage divider ratio (e.g., two equal resistors = `2.0f`) |
+| `ASSISTIVE_BATTERY_MIN_V` / `MAX_V` | `3.30f` / `4.20f` | Empty/full battery voltage range for percentage mapping |
+
+To push firmware over the internet, export a `.bin` from Arduino IDE (**Sketch → Export Compiled Binary**) with a higher `ASSISTIVE_FIRMWARE_VERSION`, upload it in the dashboard **Firmware** view, and trigger **Update** (or **Rollback**). When `API_TOKEN`/`DEVICE_TOKEN` is configured, the server automatically signs the download URL sent to the board.
 
 In Arduino IDE, install `esp32` **4.0.0** by Espressif Systems in Boards Manager. In Library Manager, install ArduinoJson **7.4.3**, WebSockets **2.7.2** by Links2004, and WiFiManager **2.0.17**. The classic ESP32 sketch also builds on `esp32` **3.3.7**.
 

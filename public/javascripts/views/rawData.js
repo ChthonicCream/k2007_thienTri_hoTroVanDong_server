@@ -20,7 +20,7 @@ const RawDataView = (() => {
           <table class="table table-sm" id="raw-table">
             <thead><tr>
               <th>ID</th><th>Time</th><th>State</th><th>M1</th><th>M1 Dir</th><th>M2</th><th>M2 Dir</th>
-              <th>Cycle</th><th>Step</th><th>Phase</th><th>Session</th>
+              <th>Cycle</th><th>Step</th><th>Phase</th><th>Battery</th><th>Session</th>
             </tr></thead>
             <tbody></tbody>
           </table>
@@ -81,8 +81,9 @@ const RawDataView = (() => {
         <td>${r.cycle == null ? '-' : r.cycle}</td>
         <td>${r.step == null ? '-' : r.step}</td>
         <td>${esc(r.phase || '-')}</td>
+        <td>${r.battery_pct != null ? esc(r.battery_pct + '%' + (r.battery_voltage != null ? ' (' + r.battery_voltage + 'V)' : '')) : (r.battery_voltage != null ? esc(r.battery_voltage + 'V') : '-')}</td>
         <td class="muted">${r.session_id ? '<button class="btn btn-sm" data-sid="' + esc(r.session_id) + '">' + esc(r.session_id.slice(0, 8)) + '&hellip;</button>' : '-'}</td>
-      </tr>`).join('') || '<tr><td colspan="11" class="muted">No telemetry samples.</td></tr>';
+      </tr>`).join('') || '<tr><td colspan="12" class="muted">No telemetry samples.</td></tr>';
 
     qsa('[data-sid]', body).forEach((btn) => {
       btn.addEventListener('click', () => go('session-detail', btn.dataset.sid));
@@ -102,7 +103,7 @@ const RawDataView = (() => {
       qsa('td', tr).map((td) => td.textContent.trim())
     );
     if (!rows.length) return toast('Nothing to export', 'error');
-    const head = ['ID', 'Time', 'State', 'M1 Speed', 'M1 Dir', 'M2 Speed', 'M2 Dir', 'Cycle', 'Step', 'Phase', 'Session'];
+    const head = ['ID', 'Time', 'State', 'M1 Speed', 'M1 Dir', 'M2 Speed', 'M2 Dir', 'Cycle', 'Step', 'Phase', 'Battery', 'Session'];
     const csv = [head.join(',')].concat(
       rows.map((r) => r.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(','))
     ).join('\r\n');

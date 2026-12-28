@@ -24,7 +24,9 @@ module.exports = function attachDeviceSocket(deviceNs, ctx) {
         hardwareModel: info.hardwareModel || info.hardware_model,
         protocolVersion: info.protocolVersion || info.protocol_version,
         capabilities: info.capabilities,
-        rssi: info.rssi
+        rssi: info.rssi,
+        batteryPct: info.batteryPct ?? info.battery_pct,
+        batteryVoltage: info.batteryVoltage ?? info.battery_voltage
       });
       if (device) {
         socket.join(`device:${deviceId}`);
@@ -48,7 +50,11 @@ module.exports = function attachDeviceSocket(deviceNs, ctx) {
     socket.on(E.DEVICE_HEARTBEAT, (payload) => {
       const deviceId = socket.data.deviceId || (payload && payload.deviceId);
       if (!deviceId) return;
-      ctx.deviceService.onHeartbeat(deviceId, { rssi: payload && payload.rssi });
+      ctx.deviceService.onHeartbeat(deviceId, {
+        rssi: payload && payload.rssi,
+        batteryPct: payload && (payload.batteryPct ?? payload.battery_pct),
+        batteryVoltage: payload && (payload.batteryVoltage ?? payload.battery_voltage)
+      });
     });
 
     socket.on(E.DEVICE_TELEMETRY, (payload) => {

@@ -8,8 +8,9 @@ function insert(row) {
       session_id, device_id, ts, state,
       motor1_speed, motor1_direction, motor1_running,
       motor2_speed, motor2_direction, motor2_running,
-      exercise_id, cycle, total_cycles, step, phase
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      exercise_id, cycle, total_cycles, step, phase,
+      rssi, battery_pct, battery_voltage
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     row.sessionId ?? null,
     row.deviceId,
@@ -25,7 +26,10 @@ function insert(row) {
     row.cycle ?? null,
     row.totalCycles ?? null,
     row.step ?? null,
-    row.phase ?? null
+    row.phase ?? null,
+    row.rssi ?? null,
+    row.batteryPct ?? null,
+    row.batteryVoltage ?? null
   );
 }
 
@@ -65,6 +69,21 @@ function countAll() {
   return db.prepare('SELECT COUNT(*) AS c FROM telemetry').get().c;
 }
 
+function listHealthHistory(deviceId, { limit = 120 } = {}) {
+  const safeLimit = Math.min(Math.max(Number(limit) || 120, 1), 500);
+  return db.prepare(`
+    SELECT ts, rssi, battery_pct, battery_voltage
+    FROM (
+      SELECT id, ts, rssi, battery_pct, battery_voltage
+      FROM telemetry
+      WHERE device_id = ? AND (rssi IS NOT NULL OR battery_pct IS NOT NULL OR battery_voltage IS NOT NULL)
+      ORDER BY id DESC
+      LIMIT ?
+    )
+    ORDER BY id ASC
+  `).all(deviceId, safeLimit);
+}
+
 module.exports = {
   insert,
   listBySession,
@@ -72,5 +91,6 @@ module.exports = {
   countBySession,
   listRecentByDevice,
   countByDevice,
-  countAll
+  countAll,
+  listHealthHistory
 };

@@ -6,9 +6,9 @@ ESP32 connects to `/device`, optionally supplying `auth: { deviceId, token? }` (
 
 | Event | Payload |
 | --- | --- |
-| `device_connected` | `{ id, name?, firmwareVersion?, hardwareModel?, protocolVersion?, capabilities? }` |
-| `device_heartbeat` | Optional heartbeat metadata such as `rssi` |
-| `device_telemetry` | `{ state?, motor1Speed?, motor1Direction?, motor1Running?, motor2Speed?, motor2Direction?, motor2Running?, sessionId?, exerciseId?, cycle?, totalCycles?, step?, phase?, rssi? }` |
+| `device_connected` | `{ id, name?, firmwareVersion?, hardwareModel?, protocolVersion?, capabilities?, rssi?, batteryPct?, batteryVoltage? }` |
+| `device_heartbeat` | Optional heartbeat metadata such as `rssi`, `batteryPct`, `batteryVoltage` |
+| `device_telemetry` | `{ state?, motor1Speed?, motor1Direction?, motor1Running?, motor2Speed?, motor2Direction?, motor2Running?, sessionId?, exerciseId?, cycle?, totalCycles?, step?, phase?, rssi?, batteryPct?, batteryVoltage? }` |
 | `device_event` | `{ sessionId?, type, data? }`, e.g. `EXERCISE_COMPLETED` |
 | `device_ack`, `command_ack` | `{ commandId, status, message? }`. Status is `ack`, `executed`, or `rejected` |
 | `device_error` | `{ commandId?, code?, message? }` |

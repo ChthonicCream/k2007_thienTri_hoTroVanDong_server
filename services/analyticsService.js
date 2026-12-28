@@ -93,8 +93,10 @@ module.exports = function createAnalyticsService(ctx) {
     };
   }
 
-  function getProgressStats({ limit = 30 } = {}) {
-    const sessions = sessionRepository.list({ limit: 500, offset: 0 });
+  function getProgressStats({ limit = 30, deviceId } = {}) {
+    const query = { limit: 500, offset: 0 };
+    if (deviceId) query.deviceId = deviceId;
+    const sessions = sessionRepository.list(query);
     const totalSessions = sessions.length;
     const completedSessions = sessions.filter((s) => s.status === 'COMPLETED').length;
     const totalExerciseMs = sessions.reduce((acc, s) => acc + (s.duration_ms || 0), 0);
@@ -139,5 +141,83 @@ module.exports = function createAnalyticsService(ctx) {
     };
   }
 
-  return { computeSessionAnalytics, getProgressStats };
+  function getDeviceAnalytics(deviceId, { limit = 120 } = {}) {
+    const device = ctx.deviceService.getById(deviceId);
+    if (!device) return null;
+
+    const sessions = sessionRepository.list({ deviceId, limit: 500, offset: 0 });
+    const totalSessions = sessions.length;
+    const completedSessions = sessions.filter((s) => s.status === 'COMPLETED').length;
+    const totalExerciseMs = sessions.reduce((acc, s) => acc + (s.duration_ms || 0), 0);
+    const totalCycles = sessions.reduce((acc, s) => acc + (s.completed_cycles || 0), 0);
+
+    let totalActiveMs = 0;
+    let sumAvgCmd = 0;
+    let cmdCount = 0;
+    let maxCmd = 0;
+    let emergencyStopCount = 0;
+    let errorCount = 0;
+
+    for (const s of sessions) {
+      const a = computeSessionAnalytics(s.id);
+      if (!a) continue;
+      totalActiveMs += a.activeMs || 0;
+      if (a.averageMotorCommand > 0) {
+        sumAvgCmd += a.averageMotorCommand;
+        cmdCount++;
+      }
+      if (a.maximumMotorCommand > maxCmd) maxCmd = a.maximumMotorCommand;
+      emergencyStopCount += a.emergencyStopCount || 0;
+      errorCount += a.errorCount || 0;
+    }
+
+    let completionRate = null;
+    const withCycles = sessions.filter((s) => s.total_cycles && s.total_cycles > 0);
+    if (withCycles.length) {
+      completionRate =
+        Math.round(
+          (withCycles.reduce((acc, s) => acc + Math.min(1, (s.completed_cycles || 0) / s.total_cycles), 0) /
+            withCycles.length) * 1000
+        ) / 10;
+    }
+
+    const rawHistory = telemetryRepository.listHealthHistory(deviceId, { limit });
+    const rssiValues = rawHistory.map((r) => r.rssi).filter((v) => Number.isFinite(v));
+    const batteryValues = rawHistory.map((r) => r.battery_pct).filter((v) => Number.isFinite(v));
+    const voltageValues = rawHistory.map((r) => r.battery_voltage).filter((v) => Number.isFinite(v));
+
+    const history = rawHistory.map((r) => ({
+      ts: r.ts,
+      rssi: r.rssi ?? null,
+      batteryPct: r.battery_pct ?? null,
+      batteryVoltage: r.battery_voltage ?? null
+    }));
+
+    return {
+      deviceId,
+      name: device.name || deviceId,
+      firmwareVersion: device.firmware_version || '',
+      online: !!device.online,
+      totalSessions,
+      completedSessions,
+      completionRate,
+      totalExerciseMs,
+      totalActiveMs,
+      totalCycles,
+      averageMotorCommand: cmdCount ? Math.round(sumAvgCmd / cmdCount) : 0,
+      maximumMotorCommand: maxCmd,
+      emergencyStopCount,
+      errorCount,
+      otaCount: ctx.otaRepository ? ctx.otaRepository.list({ deviceId }).length : 0,
+      latestRssi: rssiValues.length ? rssiValues[rssiValues.length - 1] : (device.rssi ?? null),
+      averageRssi: rssiValues.length ? Math.round(rssiValues.reduce((a, b) => a + b, 0) / rssiValues.length) : null,
+      minRssi: rssiValues.length ? Math.min(...rssiValues) : null,
+      latestBatteryPct: batteryValues.length ? batteryValues[batteryValues.length - 1] : (device.batteryPct ?? null),
+      minBatteryPct: batteryValues.length ? Math.min(...batteryValues) : null,
+      latestBatteryVoltage: voltageValues.length ? voltageValues[voltageValues.length - 1] : (device.batteryVoltage ?? null),
+      history
+    };
+  }
+
+  return { computeSessionAnalytics, getProgressStats, getDeviceAnalytics };
 };

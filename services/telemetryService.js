@@ -18,6 +18,16 @@ module.exports = function createTelemetryService(ctx) {
     return Number.isFinite(v) ? v : null;
   }
 
+  function batteryPctOrNull(v) {
+    if (!Number.isFinite(v)) return null;
+    return Math.round(Math.max(0, Math.min(100, v)) * 10) / 10;
+  }
+
+  function batteryVoltageOrNull(v) {
+    if (!Number.isFinite(v) || v < 0) return null;
+    return Math.round(v * 100) / 100;
+  }
+
   function normalize(raw, deviceId) {
     const ts = nowIso();
     const motorsArr = Array.isArray(raw.motors) ? raw.motors : null;
@@ -47,6 +57,8 @@ module.exports = function createTelemetryService(ctx) {
       step: numOrNull(raw.step),
       phase: typeof raw.phase === 'string' ? raw.phase.toUpperCase() : null,
       rssi: numOrNull(raw.rssi),
+      batteryPct: batteryPctOrNull(raw.batteryPct ?? raw.battery_pct),
+      batteryVoltage: batteryVoltageOrNull(raw.batteryVoltage ?? raw.battery_voltage),
       sessionId: typeof raw.sessionId === 'string' ? raw.sessionId : null
     };
   }
@@ -94,7 +106,9 @@ module.exports = function createTelemetryService(ctx) {
       totalCycles: s.totalCycles,
       step: s.step,
       phase: s.phase,
-      rssi: s.rssi
+      rssi: s.rssi,
+      batteryPct: s.batteryPct,
+      batteryVoltage: s.batteryVoltage
     });
 
     if (changed && s.state) {

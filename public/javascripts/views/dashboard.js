@@ -28,6 +28,7 @@ const DashboardView = (() => {
           <div class="kv-grid">
             <div><span>Mode</span><b id="dash-mode">-</b></div>
             <div><span>RSSI</span><b id="dash-rssi">-</b></div>
+            <div><span>Battery</span><b id="dash-battery">-</b></div>
             <div><span>Last seen</span><b id="dash-lastseen">-</b></div>
             <div><span>Firmware</span><b id="dash-firmware">-</b></div>
             <div><span>Update</span><b id="dash-update">-</b></div>
@@ -116,6 +117,16 @@ const DashboardView = (() => {
     setText('#dash-state', (live.state.state || live.state.mode || 'READY').replace('_', ' '));
     setText('#dash-mode', live.state.mode || live.state.state || '-');
     setText('#dash-rssi', live.state.rssi != null ? live.state.rssi + ' dBm' : '-');
+    const batPct = live.state.batteryPct != null ? live.state.batteryPct : d.batteryPct;
+    const batV = live.state.batteryVoltage != null ? live.state.batteryVoltage : d.batteryVoltage;
+    const batEl = qs('#dash-battery');
+    if (batEl) {
+      if (batPct != null && batV != null) batEl.textContent = `${batPct}% (${batV}V)`;
+      else if (batPct != null) batEl.textContent = `${batPct}%`;
+      else if (batV != null) batEl.textContent = `${batV}V`;
+      else batEl.textContent = '-';
+      batEl.style.color = (batPct != null && batPct < 20) ? 'var(--err)' : '';
+    }
     setText('#dash-lastseen', d.last_seen ? fmtClock(d.last_seen) : '-');
     setText('#dash-firmware', d.firmware_version || '-');
 

@@ -36,6 +36,8 @@ module.exports = function createDeviceService(ctx) {
       sessionId: l.sessionId || null,
       currentState: l.currentState || row.currentState || {},
       rssi: l.rssi ?? null,
+      batteryPct: l.batteryPct ?? row.battery_pct ?? null,
+      batteryVoltage: l.batteryVoltage ?? row.battery_voltage ?? null,
       last_seen: l.lastSeenAt || row.lastSeen,
       status: l.connected ? C.DEVICE_STATUS.ONLINE : C.DEVICE_STATUS.OFFLINE
     };
@@ -70,9 +72,17 @@ module.exports = function createDeviceService(ctx) {
       sessionId: existing ? existing.sessionId : null,
       currentState: existing ? existing.currentState : device.currentState || {},
       rssi: info.rssi ?? null,
+      batteryPct: info.batteryPct ?? device.battery_pct ?? null,
+      batteryVoltage: info.batteryVoltage ?? device.battery_voltage ?? null,
       heartbeatTimer: null,
       lastStatePersist: 0
     });
+    if (info.batteryPct != null || info.batteryVoltage != null) {
+      deviceRepository.updateBattery(deviceId, {
+        batteryPct: info.batteryPct,
+        batteryVoltage: info.batteryVoltage
+      });
+    }
     socketToDevice.set(socket.id, deviceId);
     armHeartbeatTimer(deviceId);
 
@@ -90,6 +100,14 @@ module.exports = function createDeviceService(ctx) {
     l.connected = true;
     l.lastSeenAt = nowIso();
     if (info.rssi !== undefined) l.rssi = info.rssi;
+    if (info.batteryPct !== undefined && info.batteryPct !== null) l.batteryPct = info.batteryPct;
+    if (info.batteryVoltage !== undefined && info.batteryVoltage !== null) l.batteryVoltage = info.batteryVoltage;
+    if (info.batteryPct != null || info.batteryVoltage != null) {
+      deviceRepository.updateBattery(deviceId, {
+        batteryPct: info.batteryPct,
+        batteryVoltage: info.batteryVoltage
+      });
+    }
     armHeartbeatTimer(deviceId);
     if (!wasConnected) {
       const snap = snapshot(deviceId);
@@ -166,8 +184,25 @@ module.exports = function createDeviceService(ctx) {
     return rows.map((r) => {
       const l = live.get(r.id);
       return l
-        ? { ...r, online: l.connected, socketId: l.socketId, sessionId: l.sessionId, rssi: l.rssi ?? null, status: l.connected ? C.DEVICE_STATUS.ONLINE : r.status }
-        : { ...r, online: false, socketId: null, sessionId: null, rssi: null };
+        ? {
+            ...r,
+            online: l.connected,
+            socketId: l.socketId,
+            sessionId: l.sessionId,
+            rssi: l.rssi ?? null,
+            batteryPct: l.batteryPct ?? r.battery_pct ?? null,
+            batteryVoltage: l.batteryVoltage ?? r.battery_voltage ?? null,
+            status: l.connected ? C.DEVICE_STATUS.ONLINE : r.status
+          }
+        : {
+            ...r,
+            online: false,
+            socketId: null,
+            sessionId: null,
+            rssi: null,
+            batteryPct: r.battery_pct ?? null,
+            batteryVoltage: r.battery_voltage ?? null
+          };
     });
   }
 
@@ -218,12 +253,23 @@ module.exports = function createDeviceService(ctx) {
       },
       sessionId: sessionId || l.currentState.sessionId || null,
       rssi: sample.rssi ?? l.rssi ?? null,
+      batteryPct: sample.batteryPct ?? l.batteryPct ?? null,
+      batteryVoltage: sample.batteryVoltage ?? l.batteryVoltage ?? null,
       updatedAt: nowIso()
     };
+    if (sample.rssi !== undefined && sample.rssi !== null) l.rssi = sample.rssi;
+    if (sample.batteryPct !== undefined && sample.batteryPct !== null) l.batteryPct = sample.batteryPct;
+    if (sample.batteryVoltage !== undefined && sample.batteryVoltage !== null) l.batteryVoltage = sample.batteryVoltage;
     const persistNow = Date.now() - l.lastStatePersist >= STATE_PERSIST_MS;
     if (persistNow) {
       l.lastStatePersist = Date.now();
       deviceRepository.updateCurrentState(deviceId, l.currentState, l.lastSeenAt);
+      if (l.batteryPct != null || l.batteryVoltage != null) {
+        deviceRepository.updateBattery(deviceId, {
+          batteryPct: l.batteryPct,
+          batteryVoltage: l.batteryVoltage
+        });
+      }
     }
   }
 

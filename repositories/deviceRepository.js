@@ -84,6 +84,23 @@ function updateCurrentState(id, currentState, lastSeen) {
   return get(id);
 }
 
+function updateBattery(id, { batteryPct, batteryVoltage } = {}) {
+  const sets = [];
+  const params = [];
+  if (batteryPct !== undefined && batteryPct !== null) {
+    sets.push('battery_pct = ?');
+    params.push(batteryPct);
+  }
+  if (batteryVoltage !== undefined && batteryVoltage !== null) {
+    sets.push('battery_voltage = ?');
+    params.push(batteryVoltage);
+  }
+  if (!sets.length) return get(id);
+  params.push(id);
+  db.prepare(`UPDATE devices SET ${sets.join(', ')} WHERE id = ?`).run(...params);
+  return get(id);
+}
+
 function setAllOffline() {
   db.prepare("UPDATE devices SET status = ?, disconnected_at = ? WHERE status != ?").run(
     C.DEVICE_STATUS.OFFLINE,
@@ -110,4 +127,4 @@ function withParsed(row) {
   return out;
 }
 
-module.exports = { list, get, registerIfMissing, updateStatus, updateCurrentState, setAllOffline };
+module.exports = { list, get, registerIfMissing, updateStatus, updateCurrentState, updateBattery, setAllOffline };
