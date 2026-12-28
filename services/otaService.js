@@ -3,6 +3,8 @@
 const C = require('../utils/constants');
 const { nowIso } = require('../utils/time');
 const { newId, isValidCommandId } = require('../utils/id');
+const auth = require('../utils/auth');
+const semver = require('../utils/version');
 
 const OTA_STATUS = {
   PENDING: 'PENDING',
@@ -49,7 +51,10 @@ module.exports = function createOtaService(ctx) {
   }
 
   function buildUrl(fw, baseUrl) {
-    const rel = ctx.firmwareService.getDownloadUrl(fw);
+    const rawRel = ctx.firmwareService.getDownloadUrl(fw);
+    const rel = (auth.isApiAuthEnabled() || auth.isDeviceAuthEnabled())
+      ? auth.signFirmwareUrl(rawRel, DEFAULT_TIMEOUT_MS + 60000)
+      : rawRel;
     if (baseUrl) {
       const b = String(baseUrl).replace(/\/+$/, '');
       return `${b}${rel}`;
@@ -328,9 +333,80 @@ module.exports = function createOtaService(ctx) {
     }
   });
 
+  function rollback(deviceId, { firmwareId, baseUrl } = {}) {
+    if (!deviceId || typeof deviceId !== 'string') {
+      return { ok: false, code: 400, error: 'DEVICE_NOT_FOUND', message: 'deviceId is required' };
+    }
+    const device = ctx.deviceService.getById(deviceId);
+    if (!device) return { ok: false, code: 404, error: 'DEVICE_NOT_FOUND', message: 'Device not found' };
+    if (!ctx.deviceService.isOnline(deviceId)) {
+      return { ok: false, code: 409, error: 'DEVICE_OFFLINE', message: 'Device is offline' };
+    }
+    if (isDeviceBusy(deviceId)) {
+      return { ok: false, code: 409, error: 'DEVICE_BUSY', message: 'Device is busy (running exercise/manual). Stop it first.' };
+    }
+    if (otaRepository.getActiveForDevice(deviceId)) {
+      return { ok: false, code: 409, error: 'OTA_IN_PROGRESS', message: 'An OTA is already in progress for this device' };
+    }
+
+    let targetFw = null;
+    if (firmwareId) {
+      targetFw = firmwareRepository.get(firmwareId);
+    } else {
+      const currentVer = device.firmware_version || '';
+      const hist = otaRepository.list({ deviceId });
+      for (const rec of hist) {
+        if (rec.from_version && rec.from_version !== currentVer) {
+          const candidate = firmwareRepository.getByVersion(rec.from_version);
+          if (candidate && ctx.firmwareService.isCompatible(device, candidate)) {
+            targetFw = candidate;
+            break;
+          }
+        }
+      }
+      if (!targetFw) {
+        const candidates = firmwareRepository.list()
+          .filter((fw) => ctx.firmwareService.isCompatible(device, fw))
+          .filter((fw) => currentVer ? semver.compare(fw.version, currentVer) < 0 : false)
+          .sort((a, b) => semver.compare(b.version, a.version));
+        targetFw = candidates[0] || null;
+      }
+    }
+
+    if (!targetFw) {
+      return {
+        ok: false,
+        code: 404,
+        error: 'ROLLBACK_TARGET_NOT_FOUND',
+        message: 'No previous compatible firmware version available for rollback'
+      };
+    }
+    if (!ctx.firmwareService.fileExists(targetFw.id)) {
+      return {
+        ok: false,
+        code: 410,
+        error: 'FIRMWARE_FILE_MISSING',
+        message: 'Rollback firmware binary is missing from storage'
+      };
+    }
+
+    const out = request(deviceId, { firmwareId: targetFw.id, baseUrl });
+    if (out.ok) {
+      ctx.eventService.recordSystem(deviceId, 'OTA_ROLLBACK_REQUESTED', {
+        otaId: out.ota.id,
+        commandId: out.commandId,
+        firmwareId: targetFw.id,
+        fromVersion: device.firmware_version || '',
+        toVersion: targetFw.version
+      });
+    }
+    return out;
+  }
+
   return {
     OTA_STATUS,
     request,
+    rollback,
     onCommandAck,
     onEspEvent,
     onDeviceReconnect,

@@ -2,7 +2,7 @@
 
 [Socket.IO events](SOCKET_EVENTS.md) defines message fields. [OTA](OTA.md) covers the firmware flow.
 
-1. Connect to namespace `/device`. Pass `auth: { deviceId }` for identification and emit `device_connected` with the device's metadata, including hardware and protocol when known.
+1. Connect to namespace `/device`. Pass `auth: { deviceId }` (and `token` when `DEVICE_TOKEN` is configured) for identification and emit `device_connected` with the device's metadata, including hardware and protocol when known.
 2. Send telemetry about every 500 ms and on state, phase, cycle, step, or motor changes. Heartbeat or telemetry refreshes presence. A disconnect or heartbeat timeout marks the device offline.
 3. Acknowledge each command with its `commandId`. Report exercise start, pause, resume, stop, completion, and errors through device events. Send `device_error` for motor faults.
 

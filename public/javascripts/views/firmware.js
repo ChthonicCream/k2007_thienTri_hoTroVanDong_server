@@ -139,19 +139,43 @@ const FirmwareView = (() => {
       <div><span>Status</span><b>${esc(device.status || '-')}</b></div>
     `;
     if (row) {
+      const cur = device.firmware_version || '';
+      const older = compatibleForDevice(device)
+        .filter((fw) => cur && cmpVers(fw.version, cur) < 0)
+        .sort((a, b) => cmpVers(b.version, a.version));
+      const rollbackTarget = older[0] || null;
+      const rollbackBtn = (device.online && rollbackTarget)
+        ? `<button class="btn" id="fw-rollback" data-rollback="${esc(rollbackTarget.id)}">Rollback to ${esc(rollbackTarget.version)}</button>`
+        : '';
+
       if (Store.otaActive) {
         row.innerHTML = '<span class="badge badge-warn">OTA in progress…</span>';
       } else if (device.online && avails.length) {
         row.innerHTML = avails.map((f) => `
           <button class="btn btn-primary" data-update="${esc(f.id)}">Update to ${esc(f.version)}</button>
-        `).join('') + '<span class="muted">Update available</span>';
+        `).join('') + rollbackBtn + '<span class="muted">Update available</span>';
         qsa('[data-update]', row).forEach((btn) => {
           btn.addEventListener('click', () => OtaUi.prompt(avails.find((f) => f.id === btn.dataset.update), device));
         });
       } else if (!device.online) {
         row.innerHTML = '<span class="muted">Device offline — update disabled</span>';
       } else {
-        row.innerHTML = '<span class="badge badge-ok">Up to date</span>';
+        row.innerHTML = '<span class="badge badge-ok">Up to date</span>' + rollbackBtn;
+      }
+
+      const rb = qs('#fw-rollback', row);
+      if (rb && rollbackTarget) {
+        rb.addEventListener('click', async () => {
+          if (!window.confirm(`Rollback ${device.name || device.id} to firmware ${rollbackTarget.version}?`)) return;
+          try {
+            rb.disabled = true;
+            await API.post(`/api/devices/${encodeURIComponent(device.id)}/ota/rollback`, { firmwareId: rollbackTarget.id });
+            toast('Rollback started to ' + rollbackTarget.version, 'ok');
+          } catch (e) {
+            toast(e.message, 'error');
+            rb.disabled = false;
+          }
+        });
       }
     }
   }

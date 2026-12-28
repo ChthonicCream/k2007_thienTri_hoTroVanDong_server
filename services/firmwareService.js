@@ -10,11 +10,20 @@ const semver = require('../utils/version');
 module.exports = function createFirmwareService(ctx) {
   const { logger, firmwareRepository } = ctx;
 
-  const FIRMWARE_DIR = path.resolve(process.env.FIRMWARE_DIR || path.join(__dirname, '..', 'uploads', 'firmware'));
+  const FIRMWARE_DIR = path.resolve(
+    process.env.FIRMWARE_DIR ||
+    (process.env.DATA_DIR
+      ? path.join(process.env.DATA_DIR, 'firmware')
+      : path.join(__dirname, '..', 'uploads', 'firmware'))
+  );
   const MAX_SIZE = parseInt(process.env.FIRMWARE_MAX_SIZE, 10) || 8 * 1024 * 1024; // 8 MB
   const ALLOWED_EXT = '.bin';
 
   fs.mkdirSync(FIRMWARE_DIR, { recursive: true });
+
+  if (process.env.NODE_ENV === 'production' && !process.env.DATA_DIR && !process.env.FIRMWARE_DIR) {
+    logger.warn('NODE_ENV=production without DATA_DIR or FIRMWARE_DIR; firmware binaries are stored in local uploads/firmware and may be lost on redeploy.');
+  }
 
   function storageDir(id) {
     return path.join(FIRMWARE_DIR, id);
@@ -139,6 +148,29 @@ module.exports = function createFirmwareService(ctx) {
     return fs.existsSync(storagePath(id));
   }
 
+  function verifyIntegrity() {
+    const all = firmwareRepository.list();
+    const missing = [];
+    for (const fw of all) {
+      if (!fileExists(fw.id)) {
+        missing.push({ id: fw.id, version: fw.version, path: storagePath(fw.id) });
+      }
+    }
+    if (missing.length > 0) {
+      logger.warn(`firmware integrity check found ${missing.length} missing file(s): ${missing.map((m) => m.version).join(', ')}`);
+    }
+    return { total: all.length, missing };
+  }
+
+  function getStorageSummary() {
+    return {
+      persistentDataDir: Boolean(process.env.DATA_DIR || process.env.FIRMWARE_DIR),
+      missingFiles: verifyIntegrity().missing.length
+    };
+  }
+
+  verifyIntegrity();
+
   return {
     FIRMWARE_DIR,
     MAX_SIZE,
@@ -153,6 +185,8 @@ module.exports = function createFirmwareService(ctx) {
     storagePath,
     remove,
     fileExists,
+    verifyIntegrity,
+    getStorageSummary,
     nowIso
   };
 };

@@ -4,7 +4,10 @@ The server defaults to port 4000. Read endpoints return JSON arrays, objects, or
 
 | Method | Route | Result or input |
 | --- | --- | --- |
-| GET | `/api/health` | `{ ok, name, time }` |
+| GET | `/api/health` | `{ ok, name, time, storage }` (always public) |
+| GET | `/api/auth/status` | `{ ok, authEnabled, authenticated }` (always public) |
+| POST | `/api/auth/login` | `{ token }` sets the `auth_token` cookie when `API_TOKEN` is enabled |
+| POST | `/api/auth/logout` | Clears the `auth_token` cookie |
 | GET | `/api/devices`, `/api/devices/:id` | Device array or detail. An active session appears as `sessionId` |
 | POST | `/api/devices/:id/manual`, `/:id/stop`, `/:id/emergency-stop` | Manual motor command, stop all, emergency stop |
 | POST | `/api/devices/:id/exercise/start`, `/:id/exercise/pause`, `/:id/exercise/resume`, `/:id/exercise/stop` | Exercise controls. Start requires `exerciseId` |
@@ -19,6 +22,7 @@ The server defaults to port 4000. Read endpoints return JSON arrays, objects, or
 | GET, DELETE | `/api/firmware/:id` | Metadata or delete. Active OTA blocks deletion |
 | GET | `/api/firmware`, `/firmware/:id/firmware.bin` | Firmware list or binary with `X-Checksum-Sha256` |
 | POST | `/api/devices/:id/ota` | Start with `{ firmwareId }`. HTTP 202 returns `{ ok, ota, commandId }` |
+| POST | `/api/devices/:id/ota/rollback` | Roll back to previous compatible firmware (optional `{ firmwareId }`). HTTP 202 |
 | GET | `/api/devices/:id/ota`, `/api/ota`, `/api/ota/:id` | Device history, all updates, or one update |
 
 Paths shortened to `/:id/…` in a row share that row's prefix.

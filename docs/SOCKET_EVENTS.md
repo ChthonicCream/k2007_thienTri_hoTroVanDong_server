@@ -1,6 +1,6 @@
 # Socket.IO events
 
-ESP32 connects to `/device`, optionally supplying `auth: { deviceId }` for identification. The browser connects to `/`. See [firmware events](OTA.md#socketio).
+ESP32 connects to `/device`, optionally supplying `auth: { deviceId, token? }` (`token` is required when `DEVICE_TOKEN` is set). The browser connects to `/` (requiring `API_TOKEN` when enabled). See [firmware events](OTA.md#socketio).
 
 ## Device to server
 
@@ -13,7 +13,7 @@ ESP32 connects to `/device`, optionally supplying `auth: { deviceId }` for ident
 | `device_ack`, `command_ack` | `{ commandId, status, message? }`. Status is `ack`, `executed`, or `rejected` |
 | `device_error` | `{ commandId?, code?, message? }` |
 
-The server marks the device offline on disconnect or the [presence timeout](readme.md#cấu-hình). It records a command timeout if the device fails to acknowledge in time.
+The server marks the device offline on disconnect or the [presence timeout](readme.md#configuration). It records a command timeout if the device fails to acknowledge in time.
 
 ## Server to device
 

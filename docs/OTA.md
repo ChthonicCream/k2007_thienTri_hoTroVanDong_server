@@ -1,29 +1,35 @@
-# Cập nhật firmware OTA
+# OTA Firmware Updates
 
-Thiết bị nhận lệnh qua Socket.IO và tải binary qua HTTP. [REST API](API.md) liệt kê endpoint. [Cấu hình](readme.md#cấu-hình) ghi thư mục, giới hạn dung lượng và timeout.
+Devices receive update commands over Socket.IO and download binaries over HTTP. See [REST API](API.md) for endpoints and [Configuration](readme.md#configuration) for storage, size limits, and timeouts.
 
-1. Upload file `.bin` có dữ liệu. Server tính SHA-256 và lưu binary riêng với metadata. `version` dùng `major.minor.patch` và được so sánh theo số. Trùng version trả `409 DUPLICATE_VERSION`. Quá dung lượng trả `413 FILE_TOO_LARGE`.
-2. Yêu cầu cập nhật bằng `firmwareId`. Server kiểm tra thiết bị online, rảnh, tương thích và chưa có OTA đang chạy. Trường hardware hoặc protocol chỉ được so sánh khi cả hai bên khai báo.
-3. Thiết bị nhận `ota:start`, ack, tải binary, kiểm tra SHA-256, báo tiến trình và khởi động lại. Nếu checksum sai, gửi `OTA_HASH_MISMATCH` và dừng trước khi ghi flash.
-4. `ota:completed` chuyển bản ghi sang `SUCCESS` tạm thời. Xác nhận hoàn tất khi `device_connected` báo đúng version mới và server lưu `confirmed_firmware_version`. Version lệch trả `OTA_REVERTED`. Bootloader chịu trách nhiệm rollback.
+1. Upload a non-empty `.bin` file. The server computes SHA-256 and stores the binary separately from its metadata. `version` uses `major.minor.patch` numeric comparison. Duplicate versions return `409 DUPLICATE_VERSION`, and oversize files return `413 FILE_TOO_LARGE`.
+2. Request an update with `firmwareId`. The server verifies the device is online, idle, compatible, and has no active OTA. Hardware and protocol fields are checked only when both sides declare them.
+3. The device receives `ota:start`, acknowledges it, downloads the binary, verifies SHA-256, reports progress, and reboots. On checksum mismatch, it sends `OTA_HASH_MISMATCH` and aborts before flashing.
+4. `ota:completed` moves the record to provisional `SUCCESS`. Confirmation completes when `device_connected` reports the expected new version, which is stored in `confirmed_firmware_version`. A version mismatch marks the update `OTA_REVERTED`.
 
-Luồng trạng thái thường gặp là `PENDING → SENT → ACCEPTED → DOWNLOADING → VERIFYING → INSTALLING → REBOOTING → SUCCESS`. Lỗi và timeout chuyển sang `FAILED` hoặc `TIMEOUT`.
+Typical status transitions: `PENDING -> SENT -> ACCEPTED -> DOWNLOADING -> VERIFYING -> INSTALLING -> REBOOTING -> SUCCESS`. Errors and timeouts transition to `FAILED` or `TIMEOUT`.
 
 ## Socket.IO
 
-Server gửi `ota:start` trên `/device` với `{ commandId, type: "ota:start", version, url, sha256, size, hardwareModel?, protocolVersion? }`.
+The server emits `ota:start` on `/device` with `{ commandId, type: "ota:start", version, url, sha256, size, hardwareModel?, protocolVersion? }`.
 
-| Thiết bị gửi | Payload |
+| Device event | Payload |
 | --- | --- |
-| `command_ack` | `{ commandId, status, message? }` với `ack` hoặc `rejected` |
+| `command_ack` | `{ commandId, status, message? }` where status is `ack` or `rejected` |
 | `ota:started`, `ota:verifying`, `ota:installing`, `ota:rebooting`, `ota:completed` | `{}` |
-| `ota:progress` | `{ progress }` từ 0–100 hoặc `{ downloadedBytes, totalBytes }` |
+| `ota:progress` | `{ progress }` (0–100) or `{ downloadedBytes, totalBytes }` |
 | `ota:failed` | `{ errorCode, errorMessage? }` |
 
-Trên `/`, UI nhận `ota:status { ota }`, `ota:success { ota, deviceId, confirmedFirmwareVersion }` hoặc `ota:failed { ota, deviceId }`.
+On `/`, the dashboard receives `ota:status { ota }`, `ota:success { ota, deviceId, confirmedFirmwareVersion }`, or `ota:failed { ota, deviceId }`.
 
-## Lỗi
+## Errors
 
-- Bắt đầu OTA trả 400 khi thiếu ID, 404 khi thiết bị hoặc firmware không tồn tại và 409 khi offline, bận, không tương thích hoặc đã có OTA đang chạy.
-- Server có các mã `OTA_COMMAND_TIMEOUT`, `OTA_TIMEOUT`, `OTA_REJECTED`, `OTA_SEND_FAILED` và `OTA_REVERTED`.
-- Thiết bị có thể báo `OTA_HASH_MISMATCH`, `OTA_NETWORK_ERROR`, `OTA_FLASH_ERROR`, `OTA_INSUFFICIENT_SPACE`, `OTA_STORAGE_ERROR` hoặc mã riêng.
+- Starting an OTA returns `400` for missing IDs, `404` for unknown device or firmware, and `409` if offline, busy, incompatible, or already updating.
+- Server error codes: `OTA_COMMAND_TIMEOUT`, `OTA_TIMEOUT`, `OTA_REJECTED`, `OTA_SEND_FAILED`, and `OTA_REVERTED`.
+- Device error codes include `OTA_HASH_MISMATCH`, `OTA_NETWORK_ERROR`, `OTA_FLASH_ERROR`, `OTA_INSUFFICIENT_SPACE`, `OTA_STORAGE_ERROR`, or custom codes.
+
+## Security, Storage, and Rollback
+
+- **Authentication (optional):** When `API_TOKEN` or `DEVICE_TOKEN` is set, download URLs in `ota:start` are automatically signed with HMAC-SHA256 (`exp` + `sig`) so devices can fetch firmware without holding admin tokens.
+- **Persistent storage:** Set `DATA_DIR` to keep SQLite and firmware binaries (`<DATA_DIR>/firmware`) on the same persistent volume. Startup runs an integrity check and logs warnings for missing binaries or `NODE_ENV=production` without `DATA_DIR`/`FIRMWARE_DIR`.
+- **Server-side rollback:** Call `POST /api/devices/:deviceId/ota/rollback` (optionally with `{ firmwareId }`) or click `Rollback to <version>` in the Firmware view to push the most recent compatible `from_version` or highest lower compatible version. Bootloader-level power-loss rollback remains the responsibility of the ESP32 OTA partition bootloader.

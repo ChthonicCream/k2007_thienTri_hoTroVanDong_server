@@ -24,6 +24,12 @@ const Socket = (() => {
     bus.emit('socket:disconnect');
   });
 
+  socket.on('connect_error', (err) => {
+    if (err && err.message === 'UNAUTHORIZED') {
+      bus.emit('auth:required');
+    }
+  });
+
   socket.on('device:status', (d) => {
     const idx = Store.devices.findIndex((x) => x.id === d.id);
     if (idx >= 0) Store.devices[idx] = d;
@@ -139,6 +145,11 @@ const Socket = (() => {
     });
   }
 
-  return { socket, emit, sendCommand };
+  function reconnect() {
+    socket.disconnect();
+    socket.connect();
+  }
+
+  return { socket, emit, sendCommand, reconnect };
 })();
 window.Socket = Socket;

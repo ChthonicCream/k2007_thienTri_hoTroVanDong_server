@@ -21,6 +21,7 @@ const API = (() => {
       /* no body */
     }
     if (!res.ok) {
+      if (res.status === 401 && window.bus) bus.emit('auth:required');
       const msg = data?.error || (useMessage && data?.message) || ('HTTP ' + res.status);
       const err = new Error(msg);
       err.status = res.status;
