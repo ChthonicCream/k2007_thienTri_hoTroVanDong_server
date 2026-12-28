@@ -8,7 +8,7 @@
   "scripts": {
     "start": "node ./bin/www",
     "dev": "node --watch ./bin/www",
-    "test": "node scripts/integration-test.js && node scripts/ota-test.js"
+    "test": "node scripts/integration-test.js && node scripts/ota-test.js && node scripts/limitations-test.js"
   },
   "dependencies": {
     "debug": "~2.6.9",

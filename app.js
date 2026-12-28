@@ -1,10 +1,12 @@
-var express = require('express');
-var path = require('path');
-var logger = require('morgan');
-var auth = require('./utils/auth');
+'use strict';
+
+const express = require('express');
+const path = require('path');
+const logger = require('morgan');
+const auth = require('./utils/auth');
 
 module.exports = function createApp(ctx) {
-  var app = express();
+  const app = express();
 
   app.use(logger('dev'));
   app.use(express.json());

@@ -8,7 +8,7 @@ const SEED_EXERCISES = [
     id: 'basic-knee-01',
     name: 'Basic Knee Exercise',
     description:
-      'Exercise cơ bản cho khớp gối: gấp - nghỉ - duỗi - nghỉ lặp lại theo chu kỳ. Dùng tốc độ vừa phải.',
+      'Basic knee cycle: forward, rest, reverse, rest at a moderate speed.',
     type: 'recovery',
     cycles: 10,
     steps: [
@@ -22,7 +22,7 @@ const SEED_EXERCISES = [
     id: 'slow-recovery-01',
     name: 'Slow Recovery',
     description:
-      'Tốc độ chậm, thời gian nghỉ dài. Phù hợp giai đoạn đầu phục hồi, tránh gắng sức.',
+      'Low speed with longer rest intervals for gentle early-stage motion.',
     type: 'recovery',
     cycles: 5,
     steps: [
@@ -36,7 +36,7 @@ const SEED_EXERCISES = [
     id: 'interval-knee-01',
     name: 'Interval Knee',
     description:
-      'Chu kỳ nhanh - chậm xen kẽ để tăng dần khả năng vận động theo thời gian.',
+      'Alternating faster and slower cycles to vary exercise cadence over time.',
     type: 'interval',
     cycles: 8,
     steps: [

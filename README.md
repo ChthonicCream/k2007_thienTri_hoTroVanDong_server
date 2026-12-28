@@ -16,6 +16,6 @@ Open [the dashboard](http://127.0.0.1:4000). Use `npm run dev` to restart on edi
 
 ## Test
 
-Run `npm test` for the integration and firmware suites. They use simulated devices, loopback servers, in-memory SQLite, and temporary firmware storage.
+Run `npm test` for the integration, OTA firmware, and auth/storage/rollback suites. They use simulated devices, loopback servers, in-memory or temporary SQLite, and temporary firmware storage.
 
-See the [project guide](docs/readme.md) for configuration and protocol links.
+See the [project guide](docs/readme.md) for configuration and protocol links, or [ESP32 firmware](arduino/README.md) for the sketch and C++ motion tests.

@@ -1,38 +1,40 @@
 #!/usr/bin/env node
 
+'use strict';
+
 /**
  * Module dependencies.
  */
 
-var app = require('../app');
-var debug = require('debug')('k2007-thientri-hotrovandong-server:server');
-var http = require('http');
-var createContext = require('../context');
-var initSocket = require('../socket');
-var logger = require('../utils/logger');
+const app = require('../app');
+const debug = require('debug')('k2007-thientri-hotrovandong-server:server');
+const http = require('http');
+const createContext = require('../context');
+const initSocket = require('../socket');
+const logger = require('../utils/logger');
 
-var ctx = createContext();
-var appInstance = app(ctx);
+const ctx = createContext();
+const appInstance = app(ctx);
 
 /**
  * Get port from environment and store in Express.
  */
 
-var port = normalizePort(process.env.PORT || '4000');
+const port = normalizePort(process.env.PORT || '4000');
 appInstance.set('port', port);
 
 /**
  * Create HTTP server.
  */
 
-var server = http.createServer(appInstance);
+const server = http.createServer(appInstance);
 initSocket(server, ctx);
 
 /**
  * Listen on the selected interface, or on all interfaces by default.
  */
 
-var host = typeof port === 'number' ? process.env.HOST : undefined;
+const host = typeof port === 'number' ? process.env.HOST : undefined;
 server.listen(port, host);
 server.on('error', onError);
 server.on('listening', onListening);
@@ -42,16 +44,16 @@ server.on('listening', onListening);
  */
 
 function normalizePort(val) {
-  var port = parseInt(val, 10);
+  const parsed = parseInt(val, 10);
 
-  if (isNaN(port)) {
+  if (isNaN(parsed)) {
     // named pipe
     return val;
   }
 
-  if (port >= 0) {
+  if (parsed >= 0) {
     // port number
-    return port;
+    return parsed;
   }
 
   return false;
@@ -66,7 +68,7 @@ function onError(error) {
     throw error;
   }
 
-  var bind = typeof port === 'string'
+  const bind = typeof port === 'string'
     ? 'Pipe ' + port
     : 'Port ' + port;
 
@@ -90,8 +92,8 @@ function onError(error) {
  */
 
 function onListening() {
-  var addr = server.address();
-  var bind = typeof addr === 'string'
+  const addr = server.address();
+  const bind = typeof addr === 'string'
     ? 'pipe ' + addr
     : 'port ' + addr.port;
   debug('Listening on ' + bind);

@@ -1,4 +1,4 @@
-# K2007 Thiên Trí · Assistive Mobility Support Frame
+# Assistive Mobility Support Frame
 
 ESP32-C3 devices connect over Socket.IO `/device`. Express serves the REST API, Socket.IO `/`, and the HTML/CSS/JS dashboard. SQLite stores sessions, telemetry, and firmware update history. See [local setup and testing](../README.md).
 
@@ -10,6 +10,7 @@ ESP32-C3 devices connect over Socket.IO `/device`. Express serves the REST API, 
 | [OTA](OTA.md) | Firmware uploads, updates, rollback, and confirmation |
 | [SQLite](DATABASE.md) | Schema, migrations, and seed data |
 | [Frontend](FRONTEND.md) | Dashboard views, auth prompt, and state |
+| [ESP32 firmware](../arduino/README.md) | Arduino sketch, dry-run setup, and C++ motion tests |
 
 `bin/www` starts the server. `app.js` mounts routes, `context.js` wires services and repositories, and `socket/` handles real-time communication.
 

@@ -68,5 +68,8 @@ uploads/
 # Local prototype and presentation archive
 /archive/
 
+# Local editor settings
+.vscode/
+
 # next.js build output
 .next

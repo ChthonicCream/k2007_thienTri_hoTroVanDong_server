@@ -171,7 +171,7 @@ const DashboardView = (() => {
         <button class="btn btn-sm btn-primary" data-dash-update="${esc(f.id)}">Update to ${esc(f.version)}</button>
       `).join('');
       qsa('[data-dash-update]', row).forEach((btn) => {
-        btn.addEventListener('click', () => OtaUi.prompt(avails.find((f) => f.id === btn.dataset.dash_update)));
+        btn.addEventListener('click', () => OtaUi.prompt(avails.find((f) => f.id === btn.dataset.dashUpdate)));
       });
     }).catch(() => {});
   }
