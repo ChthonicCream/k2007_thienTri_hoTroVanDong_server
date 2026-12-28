@@ -34,12 +34,12 @@ const DashboardView = (() => {
           </div>
           <div class="btn-row" id="dash-ota-row"></div>
         </div>
-        <div class="card">
+        <div class="card motor-card-1">
           <div class="card-title">Motor 1</div>
           <div class="motor-num" id="dash-m1-speed">0</div>
           <div class="motor-sub"><span id="dash-m1-dir">STOP</span> <span class="badge badge-off" id="dash-m1-running">OFF</span></div>
         </div>
-        <div class="card">
+        <div class="card motor-card-2">
           <div class="card-title">Motor 2</div>
           <div class="motor-num" id="dash-m2-speed">0</div>
           <div class="motor-sub"><span id="dash-m2-dir">STOP</span> <span class="badge badge-off" id="dash-m2-running">OFF</span></div>
@@ -93,9 +93,11 @@ const DashboardView = (() => {
     const sel = qs('#dash-device-select');
     if (!sel) return;
     const cur = getSelectedDevice();
-    sel.innerHTML = Store.devices
-      .map((d) => `<option value="${esc(d.id)}" ${cur && cur.id === d.id ? 'selected' : ''}>${esc(d.name || d.id)} · ${d.online ? 'ONLINE' : 'OFFLINE'}</option>`)
-      .join('');
+    sel.innerHTML = Store.devices.length
+      ? Store.devices
+        .map((d) => `<option value="${esc(d.id)}" ${cur && cur.id === d.id ? 'selected' : ''}>${esc(d.name || d.id)} · ${d.online ? 'ONLINE' : 'OFFLINE'}</option>`)
+        .join('')
+      : '<option value="">No device</option>';
     const badge = qs('#dash-device-status');
     if (badge) {
       badge.textContent = cur ? (cur.online ? 'ONLINE' : 'OFFLINE') : 'NO DEVICE';
@@ -107,7 +109,8 @@ const DashboardView = (() => {
     const d = getSelectedDevice();
     const live = Store.live;
     if (!d) {
-      qs('#dash-state').textContent = 'NO DEVICE';
+      setText('#dash-state', 'NO DEVICE');
+      updateDeviceSelect();
       return;
     }
     setText('#dash-state', (live.state.state || live.state.mode || 'READY').replace('_', ' '));
@@ -261,8 +264,8 @@ const DashboardView = (() => {
       data: {
         labels: [],
         datasets: [
-          { label: 'Motor 1', data: [], borderColor: 'rgba(52,152,219,1)', backgroundColor: 'rgba(52,152,219,0.1)', borderWidth: 2, pointRadius: 0, fill: true, tension: 0.2 },
-          { label: 'Motor 2', data: [], borderColor: 'rgba(155,89,182,1)', backgroundColor: 'rgba(155,89,182,0.1)', borderWidth: 2, pointRadius: 0, fill: true, tension: 0.2 }
+          { label: 'Motor 1', data: [], borderColor: '#1d4ed8', backgroundColor: 'rgba(29, 78, 216, 0.08)', borderWidth: 2, pointRadius: 0, fill: true, tension: 0.2 },
+          { label: 'Motor 2', data: [], borderColor: '#c2410c', backgroundColor: 'rgba(194, 65, 12, 0.08)', borderWidth: 2, pointRadius: 0, fill: true, tension: 0.2 }
         ]
       },
       options: {
@@ -270,8 +273,23 @@ const DashboardView = (() => {
         responsive: true,
         maintainAspectRatio: false,
         scales: {
-          y: { min: 0, max: 255, title: { display: true, text: 'PWM command' } },
-          x: { ticks: { maxTicksLimit: 12, maxRotation: 0 } }
+          y: {
+            min: 0,
+            max: 255,
+            grid: { color: '#e2e8f0' },
+            ticks: { color: '#4b5c6e', font: { family: 'IBM Plex Sans, sans-serif', size: 12 } },
+            title: { display: true, text: 'PWM command', color: '#4b5c6e', font: { family: 'IBM Plex Sans, sans-serif', size: 12, weight: '500' } }
+          },
+          x: {
+            grid: { display: false },
+            ticks: { maxTicksLimit: 12, maxRotation: 0, color: '#4b5c6e', font: { family: 'IBM Plex Sans, sans-serif', size: 12 } }
+          }
+        },
+        plugins: {
+          legend: {
+            align: 'end',
+            labels: { usePointStyle: true, boxWidth: 8, color: '#0f1720', font: { family: 'IBM Plex Sans, sans-serif', size: 12, weight: '500' } }
+          }
         },
         interaction: { mode: 'index', intersect: false }
       }

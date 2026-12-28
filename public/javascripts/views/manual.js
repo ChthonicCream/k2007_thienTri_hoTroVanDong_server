@@ -58,7 +58,7 @@ const ManualView = (() => {
 
   function motorCard(i) {
     return `
-      <div class="card motor-panel" data-motor="${i}">
+      <div class="card motor-panel motor-card-${i}" data-motor="${i}">
         <div class="card-title">Motor ${i}</div>
         <div class="m-dpad">
           <button class="btn btn-lg" data-dir="FORWARD">FORWARD &#9650;</button>

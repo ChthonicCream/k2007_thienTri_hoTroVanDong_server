@@ -64,16 +64,26 @@ const ProgressView = (() => {
         datasets: [{
           label: 'Completion %',
           data: sessions.map((s) => s.completionRate == null ? null : s.completionRate),
-          backgroundColor: sessions.map((s) => (s.completionRate || 0) >= 80 ? 'rgba(46,204,113,.85)' : 'rgba(241,196,15,.85)'),
-          borderWidth: 1
+          backgroundColor: sessions.map((s) => (s.completionRate || 0) >= 80 ? 'rgba(13, 110, 110, 0.85)' : 'rgba(180, 83, 9, 0.78)'),
+          borderRadius: 6,
+          borderWidth: 0
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
         scales: {
-          y: { min: 0, max: 100, title: { display: true, text: 'Completion %' } },
-          x: { ticks: { maxRotation: 45 } }
+          y: {
+            min: 0,
+            max: 100,
+            grid: { color: '#e2e8f0' },
+            ticks: { color: '#4b5c6e', font: { family: 'IBM Plex Sans, sans-serif', size: 12 } },
+            title: { display: true, text: 'Completion %', color: '#4b5c6e', font: { family: 'IBM Plex Sans, sans-serif', size: 12, weight: '500' } }
+          },
+          x: {
+            grid: { display: false },
+            ticks: { maxRotation: 45, color: '#4b5c6e', font: { family: 'IBM Plex Sans, sans-serif', size: 12 } }
+          }
         },
         plugins: { legend: { display: false } }
       }

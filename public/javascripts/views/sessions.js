@@ -32,7 +32,7 @@ const SessionsView = (() => {
     `;
 
     const devSel = qs('#ses-device');
-    devSel.innerHTML = Store.devices.map((x) =>
+    devSel.innerHTML = '<option value="">All devices</option>' + Store.devices.map((x) =>
       `<option value="${esc(x.id)}">${esc(x.name || x.id)}</option>`).join('');
 
     qs('#ses-apply').addEventListener('click', () => {
