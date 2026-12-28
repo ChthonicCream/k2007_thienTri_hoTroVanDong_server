@@ -20,6 +20,14 @@
 #define ASSISTIVE_BENCH_PWM 0
 #endif
 
+#ifndef ASSISTIVE_LOCAL_BUTTONS
+#if defined(CONFIG_IDF_TARGET_ESP32) && !defined(ASSISTIVE_WOKWI)
+#define ASSISTIVE_LOCAL_BUTTONS 1
+#else
+#define ASSISTIVE_LOCAL_BUTTONS 0
+#endif
+#endif
+
 #if ASSISTIVE_BENCH_PWM
 #include <esp_arduino_version.h>
 #if !defined(CONFIG_IDF_TARGET_ESP32)
@@ -65,6 +73,24 @@ uint16_t pwmDuty(uint8_t speed) {
 #endif
     return speed;
 }
+#endif
+
+#if ASSISTIVE_LOCAL_BUTTONS
+// Archived classic ESP32 local jog buttons (active-low with INPUT_PULLUP).
+struct ButtonBinding {
+    uint8_t pin;
+    uint8_t motorIndex;
+    Direction direction;
+};
+constexpr ButtonBinding buttonBindings[4] = {
+    {26, 0, Direction::Forward}, // Button 1: Motor 1 Forward
+    {25, 0, Direction::Reverse}, // Button 2: Motor 1 Reverse
+    {33, 1, Direction::Forward}, // Button 3: Motor 2 Forward
+    {32, 1, Direction::Reverse}  // Button 4: Motor 2 Reverse
+};
+constexpr uint32_t buttonRefreshMs = 500;
+int8_t activeButton = -1;
+uint32_t lastButtonRefresh = 0;
 #endif
 
 bool hasPwm() {
@@ -118,6 +144,53 @@ void applyOutputs() {
 void outputsChanged() {
     applyOutputs();
     telemetryDirty = true;
+}
+
+void setupButtons() {
+#if ASSISTIVE_LOCAL_BUTTONS
+    for (const auto& binding : buttonBindings) {
+        pinMode(binding.pin, INPUT_PULLUP);
+    }
+#endif
+}
+
+void pollButtons(uint32_t now) {
+#if ASSISTIVE_LOCAL_BUTTONS
+    int8_t pressed = -1;
+    for (int8_t i = 0; i < 4; ++i) {
+        if (digitalRead(buttonBindings[i].pin) == LOW) {
+            pressed = i;
+            break;
+        }
+    }
+
+    if (pressed >= 0) {
+        if (motion.emergencyLatched() || motion.exerciseActive()) {
+            return;
+        }
+        if (pressed != activeButton || now - lastButtonRefresh >= buttonRefreshMs) {
+            const auto& binding = buttonBindings[pressed];
+            const bool isNewPress = (pressed != activeButton);
+            if (isNewPress && activeButton >= 0 && buttonBindings[activeButton].motorIndex != binding.motorIndex) {
+                motion.manual(buttonBindings[activeButton].motorIndex, Motor{}, now);
+            }
+            if (motion.manual(binding.motorIndex, Motor{binding.direction, 255}, now)) {
+                activeButton = pressed;
+                lastButtonRefresh = now;
+                outputsChanged();
+                if (isNewPress) {
+                    Serial.printf("Button %d pressed\n", pressed + 1);
+                }
+            }
+        }
+    } else if (activeButton >= 0) {
+        activeButton = -1;
+        motion.stop();
+        outputsChanged();
+    }
+#else
+    (void)now;
+#endif
 }
 
 void disconnectDevice() {
@@ -190,6 +263,7 @@ void sendConnected() {
     capabilities["motors"] = 2;
     capabilities["ota"] = false;
     capabilities["pwmOutput"] = hasPwm();
+    capabilities["localButtons"] = static_cast<bool>(ASSISTIVE_LOCAL_BUTTONS);
     if (publish(packet)) Serial.printf("Joined /device and sent device_connected for %s\n", deviceId);
 }
 
@@ -386,6 +460,7 @@ void onSocketEvent(WStype_t type, uint8_t* payload, size_t length) {
 void setup() {
     Serial.begin(115200);
     setupOutputs();
+    setupButtons();
     const uint64_t chipId = ESP.getEfuseMac();
     snprintf(deviceId, sizeof(deviceId), "af-%012llx", static_cast<unsigned long long>(chipId & 0xffffffffffffULL));
 
@@ -411,6 +486,7 @@ void setup() {
 }
 
 void loop() {
+    pollButtons(millis());
     if (!socketConfigured) {
         delay(20);
         return;

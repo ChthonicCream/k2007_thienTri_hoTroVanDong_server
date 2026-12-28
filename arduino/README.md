@@ -52,6 +52,15 @@ The optional `ASSISTIVE_BENCH_PWM=1` build uses the original classic ESP32 L298N
 | 1 | IN1 / GPIO 13 | IN2 / GPIO 12 |
 | 2 | IN3 / GPIO 14 | IN4 / GPIO 27 |
 
-The archived local jog buttons used GPIO 26, 25, 33, and 32. Those pins are unused in the current sketch, which takes motion commands from the server.
+### Local jog buttons
+
+The archived 4-button local jog control is restored in [arduino.ino](arduino.ino) and enabled by default on classic ESP32 (`ASSISTIVE_LOCAL_BUTTONS=1`). It is disabled on ESP32-C3 and Wokwi builds because those targets lack GPIOs 25, 26, 32, and 33. Buttons are wired active-low using internal pull-ups (`INPUT_PULLUP`) and routed through `Motion` so emergency stop latches, active exercises, and dashboard telemetry stay consistent.
+
+| Button | GPIO | Action |
+| --- | --- | --- |
+| 1 | 26 | Motor 1 Forward (255 PWM) |
+| 2 | 25 | Motor 1 Reverse (255 PWM) |
+| 3 | 33 | Motor 2 Forward (255 PWM) |
+| 4 | 32 | Motor 2 Reverse (255 PWM) |
 
 Use a logic analyzer or meter with the motor driver disconnected. The two-second software limit depends on the firmware loop running. A powered prototype requires a separately validated hardware cutoff.
